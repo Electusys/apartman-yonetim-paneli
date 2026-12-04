@@ -271,6 +271,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
         {
             try
             {
+                Veritabani.FaturaTablosunuHazirla();
                 _dgvBorclar.DataSource = Veritabani.TabloGetir(
                     @"SELECT b.AidatBorcID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire, dnm.Donem,
                              b.Tutar, b.KalanTutar, b.Durum
@@ -281,15 +282,18 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 UiTema.KolonBasliklari(_dgvBorclar, ("AidatBorcID", "ID"), ("KalanTutar", "Kalan"));
 
                 _dgvOdemeler.DataSource = Veritabani.TabloGetir(
-                    @"SELECT o.OdemeID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire, dnm.Donem,
+                    @"SELECT o.OdemeID, IFNULL(f.FaturaNo, '') AS FaturaNo,
+                             CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire, dnm.Donem,
                              o.Tutar, o.OdemeTarihi, o.OdemeYontemi
                       FROM Odemeler o
                       INNER JOIN AidatBorclari b ON b.AidatBorcID = o.AidatBorcID
                       INNER JOIN Daireler d ON d.DaireID = b.DaireID
                       INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = b.AidatDonemID
+                      LEFT JOIN Faturalar f ON f.IlgiliOdemeID = o.OdemeID
                       ORDER BY o.OdemeID DESC");
                 UiTema.KolonBasliklari(_dgvOdemeler,
                     ("OdemeID", "ID"),
+                    ("FaturaNo", "Fatura"),
                     ("OdemeTarihi", "Tarih"),
                     ("OdemeYontemi", "Yöntem"));
                 OzetiGuncelle();
@@ -358,24 +362,20 @@ namespace Apartman_Yönetim_Paneli_V0._1
 
             try
             {
-                Veritabani.Calistir(
-                    @"INSERT INTO Odemeler (AidatBorcID, Tutar, OdemeTarihi, OdemeYontemi, KaydedenKullaniciID)
-                      VALUES (@borc, @tutar, @tarih, @yontem, @kullanici)",
-                    ("@borc", borcId.Value),
-                    ("@tutar", odeme),
-                    ("@tarih", _dtpTarih.Value.Date),
-                    ("@yontem", _cmbYontem.SelectedItem?.ToString() ?? "Nakit"),
-                    ("@kullanici", _kullaniciId));
+                (bool tamam, string mesaj) = Veritabani.OdemeKaydet(
+                    borcId.Value,
+                    odeme,
+                    _dtpTarih.Value,
+                    _cmbYontem.SelectedItem?.ToString() ?? "Nakit",
+                    _kullaniciId,
+                    false);
+                if (!tamam)
+                {
+                    FormIskeleti.Uyari(mesaj);
+                    return;
+                }
 
-                decimal yeniKalan = kalan - odeme;
-                decimal toplam = Convert.ToDecimal(_dgvBorclar.CurrentRow.Cells["Tutar"].Value);
-                Veritabani.Calistir(
-                    "UPDATE AidatBorclari SET KalanTutar = @kalan, Durum = @durum WHERE AidatBorcID = @id",
-                    ("@kalan", yeniKalan),
-                    ("@durum", Veritabani.BorcDurumu(yeniKalan, toplam)),
-                    ("@id", borcId.Value));
-
-                FormIskeleti.Bilgi("Ödeme kaydedildi, kalan borç güncellendi.");
+                FormIskeleti.Bilgi(mesaj);
                 Yukle();
             }
             catch (Exception ex)
@@ -401,14 +401,14 @@ namespace Apartman_Yönetim_Paneli_V0._1
         public FrmGiderYonetimi(int kullaniciId, string adSoyad)
         {
             _kullaniciId = kullaniciId;
-            Panel govde = FormIskeleti.Olustur(this, adSoyad, "Gider Yönetimi", "Kategori, açıklama, tutar ve tarih ile ortak gider ekleyin.");
+            Panel govde = FormIskeleti.Olustur(this, adSoyad, "Gider Yönetimi", "Teknik servis ve genel apartman harcaması kaydedilir; faturası sakinlere görünür.");
 
             TableLayoutPanel tablo = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2 };
             tablo.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tablo.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             _cmbKategori = FormIskeleti.Combo();
-            _cmbKategori.Items.AddRange(new object[] { "Elektrik", "Su", "Doğalgaz", "Asansör", "Temizlik", "Bakım", "Diğer" });
+            _cmbKategori.Items.AddRange(new object[] { "Teknik Servis", "Bakım", "Asansör", "Elektrik", "Su", "Doğalgaz", "Temizlik", "Diğer" });
             _cmbKategori.SelectedIndex = 0;
             _txtAciklama = FormIskeleti.Metin();
             _nudTutar = FormIskeleti.Para();
@@ -444,11 +444,18 @@ namespace Apartman_Yönetim_Paneli_V0._1
         {
             try
             {
+                Veritabani.FaturaTablosunuHazirla();
                 _dgv.DataSource = Veritabani.TabloGetir(
-                    @"SELECT GiderID, Kategori, Aciklama, Tutar, Tarih, KayitTarihi
-                      FROM Giderler
-                      ORDER BY GiderID DESC");
-                UiTema.KolonBasliklari(_dgv, ("GiderID", "ID"), ("Aciklama", "Açıklama"), ("KayitTarihi", "Kayıt"));
+                    @"SELECT g.GiderID, IFNULL(f.FaturaNo, '') AS FaturaNo, IFNULL(f.Tur, '') AS FaturaTuru,
+                             g.Kategori, g.Aciklama, g.Tutar, g.Tarih
+                      FROM Giderler g
+                      LEFT JOIN Faturalar f ON f.IlgiliGiderID = g.GiderID
+                      ORDER BY g.GiderID DESC");
+                UiTema.KolonBasliklari(_dgv,
+                    ("GiderID", "ID"),
+                    ("FaturaNo", "Fatura"),
+                    ("FaturaTuru", "Fatura türü"),
+                    ("Aciklama", "Açıklama"));
             }
             catch (Exception ex)
             {
@@ -472,16 +479,20 @@ namespace Apartman_Yönetim_Paneli_V0._1
 
             try
             {
-                Veritabani.Calistir(
-                    @"INSERT INTO Giderler (Kategori, Aciklama, Tutar, Tarih, KaydedenKullaniciID)
-                      VALUES (@kat, @aciklama, @tutar, @tarih, @kullanici)",
-                    ("@kat", _cmbKategori.SelectedItem?.ToString()),
-                    ("@aciklama", _txtAciklama.Text.Trim()),
-                    ("@tutar", _nudTutar.Value),
-                    ("@tarih", _dtpTarih.Value.Date),
-                    ("@kullanici", _kullaniciId));
+                (bool tamam, string mesaj) = Veritabani.GiderKaydet(
+                    _kullaniciId,
+                    _cmbKategori.SelectedItem?.ToString(),
+                    _txtAciklama.Text,
+                    _nudTutar.Value,
+                    _dtpTarih.Value);
+                if (!tamam)
+                {
+                    FormIskeleti.Uyari(mesaj);
+                    return;
+                }
+
                 _txtAciklama.Clear();
-                FormIskeleti.Bilgi("Gider kaydı oluşturuldu.");
+                FormIskeleti.Bilgi(mesaj);
                 Yukle();
             }
             catch (Exception ex)
@@ -493,20 +504,96 @@ namespace Apartman_Yönetim_Paneli_V0._1
 
 
     /// <summary>
-    /// Sakin: bağlı olduğu dairelerin aidat borçlarını görür.
+    /// Sakin: kendi dairesinin aidatını öder, kendi faturasını ve apartman harcama faturalarını görür.
     /// </summary>
     public class FrmAidatlarim : Form
     {
+        private readonly int _kullaniciId;
+        private readonly DataGridView _dgvBorclar;
+        private readonly DataGridView _dgvAidatFaturalari;
+        private readonly DataGridView _dgvHarcamaFaturalari;
+        private readonly Label _lblOzet;
+        private readonly NumericUpDown _nudTutar;
+        private readonly DateTimePicker _dtpTarih;
+        private readonly ComboBox _cmbYontem;
+
         public FrmAidatlarim(int kullaniciId, string adSoyad)
         {
-            Panel govde = FormIskeleti.Olustur(this, adSoyad, "Aidat Bilgilerim", "Dairenize tanımlı aidat borçlarını ve kalan tutarı izleyin.");
-            DataGridView dgv = FormIskeleti.Tablo();
-            govde.Controls.Add(dgv);
+            _kullaniciId = kullaniciId;
+            Panel govde = FormIskeleti.Olustur(
+                this,
+                adSoyad,
+                "Aidat ve Faturalarım",
+                "Yalnızca kendi dairenizin aidatını ödeyin. Aidat faturanız size, apartman harcama faturaları tüm sakinlere görünür.");
 
+            TableLayoutPanel tablo = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 8, ColumnCount = 1 };
+            tablo.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+            tablo.RowStyles.Add(new RowStyle(SizeType.Percent, 32F));
+            tablo.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+            tablo.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tablo.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+            tablo.RowStyles.Add(new RowStyle(SizeType.Percent, 34F));
+            tablo.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+            tablo.RowStyles.Add(new RowStyle(SizeType.Percent, 34F));
+
+            _dgvBorclar = FormIskeleti.Tablo();
+            _dgvBorclar.SelectionChanged += (_, _) => OzetiGuncelle();
+            _lblOzet = new Label { Dock = DockStyle.Fill, Height = 28, ForeColor = UiTema.Vurgu, Text = "Borç satırını seçip aşağıdan ödeme yapın." };
+            _nudTutar = FormIskeleti.Para();
+            _nudTutar.Maximum = 10_000_000;
+            _dtpTarih = FormIskeleti.Tarih();
+            _cmbYontem = FormIskeleti.Combo();
+            _cmbYontem.Items.AddRange(new object[] { "Nakit", "Havale", "EFT", "Kredi Kartı" });
+            _cmbYontem.SelectedIndex = 0;
+            Button btnKaydet = FormIskeleti.Birincil("Aidatımı Öde");
+            btnKaydet.Click += BtnKaydet_Click;
+
+            TableLayoutPanel form = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4 };
+            form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
+            form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));
+            form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
+            form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));
+            form.Controls.Add(FormIskeleti.Etiket("Ödeme tutarı"), 0, 0);
+            form.Controls.Add(_nudTutar, 1, 0);
+            form.Controls.Add(FormIskeleti.Etiket("Tarih"), 2, 0);
+            form.Controls.Add(_dtpTarih, 3, 0);
+            form.Controls.Add(FormIskeleti.Etiket("Yöntem"), 0, 1);
+            form.Controls.Add(_cmbYontem, 1, 1);
+            form.Controls.Add(btnKaydet, 3, 1);
+            form.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+            form.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+
+            _dgvAidatFaturalari = FormIskeleti.Tablo();
+            _dgvHarcamaFaturalari = FormIskeleti.Tablo();
+            tablo.Controls.Add(FormIskeleti.Etiket("Borçlarım"), 0, 0);
+            tablo.Controls.Add(_dgvBorclar, 0, 1);
+            tablo.Controls.Add(_lblOzet, 0, 2);
+            tablo.Controls.Add(form, 0, 3);
+            tablo.Controls.Add(FormIskeleti.Etiket("Aidat faturalarım"), 0, 4);
+            tablo.Controls.Add(_dgvAidatFaturalari, 0, 5);
+            tablo.Controls.Add(FormIskeleti.Etiket("Apartman harcama faturaları"), 0, 6);
+            tablo.Controls.Add(_dgvHarcamaFaturalari, 0, 7);
+            govde.Controls.Add(tablo);
+            Yukle();
+        }
+
+        private int? SeciliBorcId()
+        {
+            if (_dgvBorclar.CurrentRow == null)
+            {
+                return null;
+            }
+
+            return Convert.ToInt32(_dgvBorclar.CurrentRow.Cells["AidatBorcID"].Value);
+        }
+
+        private void Yukle()
+        {
             try
             {
-                dgv.DataSource = Veritabani.TabloGetir(
-                    @"SELECT CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire, dnm.Donem,
+                Veritabani.FaturaTablosunuHazirla();
+                _dgvBorclar.DataSource = Veritabani.TabloGetir(
+                    @"SELECT b.AidatBorcID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire, dnm.Donem,
                              b.Tutar, b.KalanTutar, b.Durum, dnm.SonOdemeTarihi
                       FROM AidatBorclari b
                       INNER JOIN Daireler d ON d.DaireID = b.DaireID
@@ -517,12 +604,140 @@ namespace Apartman_Yönetim_Paneli_V0._1
                           SELECT DaireID FROM Daireler WHERE KullaniciID = @id
                       )
                       ORDER BY dnm.Donem DESC",
-                    ("@id", kullaniciId));
-                UiTema.KolonBasliklari(dgv, ("KalanTutar", "Kalan"), ("SonOdemeTarihi", "Son ödeme"));
+                    ("@id", _kullaniciId));
+                UiTema.KolonBasliklari(_dgvBorclar,
+                    ("AidatBorcID", "ID"),
+                    ("KalanTutar", "Kalan"),
+                    ("SonOdemeTarihi", "Son ödeme"));
+                _dgvAidatFaturalari.DataSource = Veritabani.FaturaListesi(_kullaniciId, "aidat");
+                _dgvHarcamaFaturalari.DataSource = Veritabani.FaturaListesi(_kullaniciId, "harcama");
+                FaturaBasliklari(_dgvAidatFaturalari);
+                FaturaBasliklari(_dgvHarcamaFaturalari);
+                if (_dgvBorclar.Rows.Count > 0)
+                {
+                    _dgvBorclar.ClearSelection();
+                    _dgvBorclar.Rows[0].Selected = true;
+                    _dgvBorclar.CurrentCell = _dgvBorclar.Rows[0].Cells[0];
+                }
+
+                OzetiGuncelle();
             }
             catch (Exception ex)
             {
                 FormIskeleti.Hata(ex, "Aidat bilgileri yüklenemedi");
+            }
+        }
+
+        private void OzetiGuncelle()
+        {
+            if (_dgvBorclar.CurrentRow == null || _dgvBorclar.CurrentRow.Cells["Tutar"].Value == null)
+            {
+                _lblOzet.Text = "Bir borç satırı seçiniz.";
+                return;
+            }
+
+            decimal tutar = Convert.ToDecimal(_dgvBorclar.CurrentRow.Cells["Tutar"].Value);
+            decimal kalan = Convert.ToDecimal(_dgvBorclar.CurrentRow.Cells["KalanTutar"].Value);
+            string daire = Convert.ToString(_dgvBorclar.CurrentRow.Cells["Daire"].Value) ?? "";
+            _lblOzet.Text = $"{daire} — Toplam borç: {tutar:N2} ₺  |  Kalan: {kalan:N2} ₺";
+            if (kalan > 0)
+            {
+                _nudTutar.Value = Math.Min(_nudTutar.Maximum, kalan);
+            }
+        }
+
+        private void BtnKaydet_Click(object? sender, EventArgs e)
+        {
+            int? borcId = SeciliBorcId();
+            if (borcId == null)
+            {
+                FormIskeleti.Uyari("Önce kendi dairenizin aidat kaydını seçiniz.");
+                return;
+            }
+
+            if (_nudTutar.Value <= 0)
+            {
+                FormIskeleti.Uyari("Ödeme tutarı geçersiz.");
+                return;
+            }
+
+            decimal kalan = Convert.ToDecimal(_dgvBorclar.CurrentRow!.Cells["KalanTutar"].Value);
+            decimal odeme = _nudTutar.Value;
+            if (odeme > kalan)
+            {
+                DialogResult cevap = MessageBox.Show(
+                    $"Ödeme tutarı kalan borçtan ({kalan:N2} ₺) büyük. İşlem kalan tutarla sınırlansın mı?",
+                    "Kontrol",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+                if (cevap != DialogResult.Yes)
+                {
+                    return;
+                }
+
+                odeme = kalan;
+            }
+
+            try
+            {
+                (bool tamam, string mesaj) = Veritabani.OdemeKaydet(
+                    borcId.Value,
+                    odeme,
+                    _dtpTarih.Value,
+                    _cmbYontem.SelectedItem?.ToString() ?? "Nakit",
+                    _kullaniciId,
+                    true);
+                if (!tamam)
+                {
+                    FormIskeleti.Uyari(mesaj);
+                    return;
+                }
+
+                FormIskeleti.Bilgi(mesaj);
+                Yukle();
+            }
+            catch (Exception ex)
+            {
+                FormIskeleti.Hata(ex, "Ödeme kaydedilemedi");
+            }
+        }
+
+        private static void FaturaBasliklari(DataGridView grid)
+        {
+            UiTema.KolonBasliklari(grid,
+                ("FaturaNo", "Fatura"),
+                ("Tur", "Tür"),
+                ("Baslik", "Başlık"),
+                ("Aciklama", "Açıklama"));
+        }
+    }
+
+    /// <summary>
+    /// Yönetici ve muhasebeci: aidat, teknik servis ve genel harcama faturalarının tamamı.
+    /// </summary>
+    public class FrmFaturalar : Form
+    {
+        public FrmFaturalar(string adSoyad, int? sakinId)
+        {
+            Panel govde = FormIskeleti.Olustur(
+                this,
+                adSoyad,
+                "Faturalar",
+                "Aidat ödemeleri ile teknik servis ve genel apartman harcamalarının faturaları.");
+            DataGridView dgv = FormIskeleti.Tablo();
+            govde.Controls.Add(dgv);
+            try
+            {
+                dgv.DataSource = Veritabani.FaturaListesi(sakinId, "hepsi");
+                UiTema.KolonBasliklari(dgv,
+                    ("FaturaNo", "Fatura"),
+                    ("Tur", "Tür"),
+                    ("Baslik", "Başlık"),
+                    ("Aciklama", "Açıklama"));
+            }
+            catch (Exception ex)
+            {
+                FormIskeleti.Hata(ex, "Faturalar yüklenemedi");
             }
         }
     }

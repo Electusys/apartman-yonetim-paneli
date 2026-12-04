@@ -77,6 +77,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 Nav(nav, "₺", "Aidat Yönetimi", () => new FrmAidatYonetimi(_kullaniciId, _adSoyad));
                 Nav(nav, "◆", "Ödeme Yönetimi", () => new FrmOdemeYonetimi(_kullaniciId, _adSoyad));
                 Nav(nav, "▣", "Gider Yönetimi", () => new FrmGiderYonetimi(_kullaniciId, _adSoyad));
+                Nav(nav, "☰", "Faturalar", () => new FrmFaturalar(_adSoyad, null));
                 Nav(nav, "✉", "Duyuru Yönetimi", () => new FrmDuyurular(_kullaniciId, _adSoyad, _rolAdi));
                 Nav(nav, "⚙", "Arıza ve Bakım", () => new FrmAriza(_kullaniciId, _adSoyad, _rolAdi));
                 Nav(nav, "＋", "Personel Ata", () => new FrmPersonelAtama(_adSoyad));
@@ -85,15 +86,18 @@ namespace Apartman_Yönetim_Paneli_V0._1
             {
                 Nav(nav, "◆", "Ödeme Yönetimi", () => new FrmOdemeYonetimi(_kullaniciId, _adSoyad));
                 Nav(nav, "▣", "Gider Yönetimi", () => new FrmGiderYonetimi(_kullaniciId, _adSoyad));
+                Nav(nav, "☰", "Faturalar", () => new FrmFaturalar(_adSoyad, null));
+                Nav(nav, "✉", "Duyurular", () => new FrmDuyurular(_kullaniciId, _adSoyad, _rolAdi));
             }
             else if (Rol(Veritabani.RolTeknisyen))
             {
                 Nav(nav, "⚙", "Arıza ve Bakım", () => new FrmAriza(_kullaniciId, _adSoyad, _rolAdi));
+                Nav(nav, "✉", "Duyurular", () => new FrmDuyurular(_kullaniciId, _adSoyad, _rolAdi));
             }
             else
             {
                 Nav(nav, "✉", "Duyurular", () => new FrmDuyurular(_kullaniciId, _adSoyad, _rolAdi));
-                Nav(nav, "₺", "Aidat Bilgilerim", () => new FrmAidatlarim(_kullaniciId, _adSoyad));
+                Nav(nav, "₺", "Aidat ve Faturalarım", () => new FrmAidatlarim(_kullaniciId, _adSoyad));
                 Nav(nav, "⚙", "Arıza Bildirimi", () => new FrmAriza(_kullaniciId, _adSoyad, _rolAdi));
             }
 

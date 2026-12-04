@@ -59,15 +59,21 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 using MySqlConnection baglanti = new MySqlConnection(Veritabani.ConnectionString);
                 baglanti.Open();
                 using MySqlCommand komut = new MySqlCommand(
-                    @"SELECT KullaniciID, Ad, Soyad, RolAdi, Durum
+                    @"SELECT KullaniciID, Ad, Soyad, RolAdi, Durum, Sifre
                       FROM Kullanicilar
-                      WHERE KullaniciAdi = @kullaniciAdi AND Sifre = @sifre
+                      WHERE KullaniciAdi = @kullaniciAdi
                       LIMIT 1", baglanti);
                 komut.Parameters.AddWithValue("@kullaniciAdi", kullaniciAdi);
-                komut.Parameters.AddWithValue("@sifre", sifre);
 
                 using MySqlDataReader okuyucu = komut.ExecuteReader();
                 if (!okuyucu.Read())
+                {
+                    MessageBox.Show("Kullanıcı adı veya şifre hatalı.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                string kayitliSifre = okuyucu.GetString("Sifre");
+                if (!SifreKoruma.Dogrula(sifre, kayitliSifre))
                 {
                     MessageBox.Show("Kullanıcı adı veya şifre hatalı.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
@@ -79,6 +85,16 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 string durum = okuyucu.IsDBNull(okuyucu.GetOrdinal("Durum"))
                     ? Veritabani.DurumAktif
                     : okuyucu.GetString("Durum");
+                okuyucu.Close();
+
+                if (!SifreKoruma.OzetMi(kayitliSifre))
+                {
+                    using MySqlCommand hashle = new MySqlCommand(
+                        "UPDATE Kullanicilar SET Sifre = @sifre WHERE KullaniciID = @id", baglanti);
+                    hashle.Parameters.AddWithValue("@sifre", SifreKoruma.Ozetle(sifre));
+                    hashle.Parameters.AddWithValue("@id", kullaniciId);
+                    hashle.ExecuteNonQuery();
+                }
 
                 if (string.Equals(durum, Veritabani.DurumPasif, StringComparison.OrdinalIgnoreCase))
                 {

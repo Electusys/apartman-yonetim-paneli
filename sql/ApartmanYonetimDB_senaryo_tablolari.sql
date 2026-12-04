@@ -103,7 +103,8 @@ CREATE TABLE IF NOT EXISTS AidatBorclari (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- -----------------------------------------------------------------------------
--- Tablo 6 — Aidat Ödeme (aktör: Muhasebeci, Yönetici)
+-- Tablo 6 — Aidat Ödeme (aktör: Sakin kendi dairesi, Muhasebeci, Yönetici)
+-- Her ödeme bir aidat faturası üretir. Sakin yalnızca kendi faturasını görür.
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS Odemeler (
     OdemeID         INT AUTO_INCREMENT PRIMARY KEY,
@@ -123,6 +124,7 @@ CREATE TABLE IF NOT EXISTS Odemeler (
 
 -- -----------------------------------------------------------------------------
 -- Tablo 7 — Ortak Gider Kaydı (aktör: Yönetici, Muhasebeci)
+-- Teknik servis ve genel harcama faturaları tüm sakinlere görünür.
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS Giderler (
     GiderID         INT AUTO_INCREMENT PRIMARY KEY,
@@ -134,6 +136,42 @@ CREATE TABLE IF NOT EXISTS Giderler (
     KayitTarihi     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT FK_Giderler_Kullanici
         FOREIGN KEY (KaydedenKullaniciID) REFERENCES Kullanicilar (KullaniciID)
+        ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- -----------------------------------------------------------------------------
+-- Tablo 7b — Faturalar
+-- Aidat faturası daireye bağlıdır. Harcama faturası apartman geneline açıktır.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS Faturalar (
+    FaturaID        INT AUTO_INCREMENT PRIMARY KEY,
+    FaturaNo        VARCHAR(20)   NOT NULL,
+    Tur             VARCHAR(30)   NOT NULL COMMENT 'Aidat / Teknik Servis / Genel Harcama',
+    Baslik          VARCHAR(160)  NOT NULL,
+    Aciklama        VARCHAR(255)  NULL,
+    Tutar           DECIMAL(10,2) NOT NULL,
+    Tarih           DATE          NOT NULL,
+    DaireID         INT           NULL,
+    IlgiliOdemeID   INT           NULL,
+    IlgiliGiderID   INT           NULL,
+    OlusturanKullaniciID INT      NULL,
+    KayitTarihi     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY UK_Faturalar_No (FaturaNo),
+    UNIQUE KEY UK_Faturalar_Odeme (IlgiliOdemeID),
+    UNIQUE KEY UK_Faturalar_Gider (IlgiliGiderID),
+    KEY IX_Faturalar_Daire (DaireID),
+    KEY IX_Faturalar_Kullanici (OlusturanKullaniciID),
+    CONSTRAINT FK_Faturalar_Daire
+        FOREIGN KEY (DaireID) REFERENCES Daireler (DaireID)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT FK_Faturalar_Odeme
+        FOREIGN KEY (IlgiliOdemeID) REFERENCES Odemeler (OdemeID)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT FK_Faturalar_Gider
+        FOREIGN KEY (IlgiliGiderID) REFERENCES Giderler (GiderID)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT FK_Faturalar_Kullanici
+        FOREIGN KEY (OlusturanKullaniciID) REFERENCES Kullanicilar (KullaniciID)
         ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

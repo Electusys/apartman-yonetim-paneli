@@ -196,26 +196,48 @@ namespace Apartman_Yönetim_Paneli_V0._1
     /// </summary>
     public class FrmSakinYonetimi : Form
     {
+        private readonly ComboBox _cmbSakin;
+        private readonly ComboBox _cmbDaire;
         private readonly TextBox _txtAd;
         private readonly TextBox _txtSoyad;
         private readonly TextBox _txtTelefon;
-        private readonly ComboBox _cmbDaire;
-        private readonly ComboBox _cmbKullanici;
+        private readonly ComboBox _cmbHesap;
         private readonly DataGridView _dgv;
+        private readonly Label _lblOzet;
+        private int _seciliSakinId;
 
         public FrmSakinYonetimi(string adSoyad)
         {
-            Panel govde = FormIskeleti.Olustur(this, adSoyad, "Sakin Yönetimi", "Daire seçerek yeni sakin kaydı oluşturun.");
+            Panel govde = FormIskeleti.Olustur(
+                this,
+                adSoyad,
+                "Sakin Yönetimi",
+                "Aktif sakinleri görün, blok/daire atayın veya yeni sakin kaydı oluşturun.");
 
-            TableLayoutPanel tablo = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
+            TableLayoutPanel tablo = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 5, ColumnCount = 1 };
+            tablo.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+            tablo.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tablo.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
             tablo.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tablo.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            _cmbSakin = FormIskeleti.Combo();
+            _cmbDaire = FormIskeleti.Combo();
+            _cmbHesap = FormIskeleti.Combo();
+            Button btnAta = FormIskeleti.Birincil("Sakini daireye ve hesaba bağla");
+            btnAta.Click += BtnAta_Click;
+
+            TableLayoutPanel atama = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2 };
+            atama.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32F));
+            atama.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68F));
+            Ekle(atama, "Aktif sakin", _cmbSakin);
+            Ekle(atama, "Blok / Daire", _cmbDaire);
+            Ekle(atama, "Giriş hesabı", _cmbHesap);
+            Ekle(atama, "", btnAta);
 
             _txtAd = FormIskeleti.Metin();
             _txtSoyad = FormIskeleti.Metin();
             _txtTelefon = FormIskeleti.Metin();
-            _cmbDaire = FormIskeleti.Combo();
-            _cmbKullanici = FormIskeleti.Combo();
             Button btnEkle = FormIskeleti.Birincil("Yeni Sakin Ekle");
             btnEkle.Click += BtnEkle_Click;
 
@@ -225,13 +247,35 @@ namespace Apartman_Yönetim_Paneli_V0._1
             Ekle(form, "Ad", _txtAd);
             Ekle(form, "Soyad", _txtSoyad);
             Ekle(form, "Telefon", _txtTelefon);
-            Ekle(form, "Daire", _cmbDaire);
-            Ekle(form, "Giriş hesabı (isteğe bağlı)", _cmbKullanici);
+            Ekle(form, "", new Label
+            {
+                Text = "Yeni kayıtta da üstteki giriş hesabı ve blok/daire seçilir.",
+                ForeColor = UiTema.YaziSoluk,
+                Dock = DockStyle.Fill
+            });
             Ekle(form, "", btnEkle);
 
+            _lblOzet = new Label
+            {
+                Dock = DockStyle.Fill,
+                ForeColor = UiTema.Vurgu,
+                Text = "Aktif sakin listesi yükleniyor..."
+            };
             _dgv = FormIskeleti.Tablo();
-            tablo.Controls.Add(form, 0, 0);
-            tablo.Controls.Add(_dgv, 0, 1);
+            _dgv.SelectionChanged += (_, _) => SatirSecildi();
+
+            tablo.Controls.Add(FormIskeleti.Etiket("Daire ataması"), 0, 0);
+            tablo.Controls.Add(atama, 0, 1);
+            tablo.Controls.Add(FormIskeleti.Etiket("Yeni sakin kaydı"), 0, 2);
+            tablo.Controls.Add(form, 0, 3);
+
+            TableLayoutPanel listeBolumu = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2 };
+            listeBolumu.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+            listeBolumu.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            listeBolumu.Controls.Add(_lblOzet, 0, 0);
+            listeBolumu.Controls.Add(_dgv, 0, 1);
+            tablo.Controls.Add(listeBolumu, 0, 4);
+
             govde.Controls.Add(tablo);
             Yukle();
         }
@@ -248,18 +292,38 @@ namespace Apartman_Yönetim_Paneli_V0._1
         {
             try
             {
-                _dgv.DataSource = Veritabani.TabloGetir(
+                Veritabani.SakinHesaplariniEsle();
+                System.Data.DataTable sakinler = Veritabani.TabloGetir(
                     @"SELECT s.SakinID, s.Ad, s.Soyad, s.Telefon,
+                             IFNULL(d.Blok, '-') AS Blok, d.DaireNo,
                              CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
-                             k.KullaniciAdi, s.Aktif, s.KayitTarihi
+                             d.DaireID,
+                             IFNULL(k.KullaniciAdi, '') AS KullaniciAdi,
+                             IFNULL(s.KullaniciID, 0) AS KullaniciID,
+                             CASE WHEN s.Aktif = 1 THEN 'Aktif' ELSE 'Pasif' END AS Durum,
+                             s.KayitTarihi
                       FROM Sakinler s
-                      INNER JOIN Daireler d ON d.DaireID = s.DaireID
+                      LEFT JOIN Daireler d ON d.DaireID = s.DaireID
                       LEFT JOIN Kullanicilar k ON k.KullaniciID = s.KullaniciID
-                      ORDER BY s.SakinID DESC");
+                      WHERE s.Aktif = 1
+                      ORDER BY IFNULL(d.Blok, 'ZZZ'), d.DaireNo, s.Ad, s.Soyad");
+                _dgv.DataSource = sakinler;
+                if (_dgv.Columns["DaireID"] is DataGridViewColumn daireKolon)
+                {
+                    daireKolon.Visible = false;
+                }
+
+                if (_dgv.Columns["KullaniciID"] is DataGridViewColumn kullaniciKolon)
+                {
+                    kullaniciKolon.Visible = false;
+                }
+
                 UiTema.KolonBasliklari(_dgv,
                     ("SakinID", "ID"),
+                    ("DaireNo", "Daire no"),
                     ("KullaniciAdi", "Kullanıcı adı"),
                     ("KayitTarihi", "Kayıt"));
+                _lblOzet.Text = $"Aktif sakin sayısı: {sakinler.Rows.Count}";
 
                 _cmbDaire.Items.Clear();
                 foreach (ListeKalemi kalem in Veritabani.DaireListesi())
@@ -272,23 +336,136 @@ namespace Apartman_Yönetim_Paneli_V0._1
                     _cmbDaire.SelectedIndex = 0;
                 }
 
-                _cmbKullanici.Items.Clear();
-                _cmbKullanici.Items.Add(new ListeKalemi(0, "(Bağlama)"));
-                foreach (System.Data.DataRow satir in Veritabani.TabloGetir(
-                    @"SELECT KullaniciID, CONCAT(Ad, ' ', Soyad, ' (', KullaniciAdi, ')') AS Etiket
-                      FROM Kullanicilar
-                      WHERE RolAdi = @rol
-                      ORDER BY Ad, Soyad",
-                    ("@rol", Veritabani.RolSakin)).Rows)
+                _cmbSakin.Items.Clear();
+                foreach (System.Data.DataRow satir in sakinler.Rows)
                 {
-                    _cmbKullanici.Items.Add(new ListeKalemi(Convert.ToInt32(satir["KullaniciID"]), Convert.ToString(satir["Etiket"]) ?? ""));
+                    string etiket = $"{satir["Ad"]} {satir["Soyad"]} · {satir["Daire"]}";
+                    if (!string.IsNullOrWhiteSpace(Convert.ToString(satir["KullaniciAdi"])))
+                    {
+                        etiket += $" ({satir["KullaniciAdi"]})";
+                    }
+
+                    _cmbSakin.Items.Add(new ListeKalemi(Convert.ToInt32(satir["SakinID"]), etiket));
                 }
 
-                _cmbKullanici.SelectedIndex = 0;
+                if (_cmbSakin.Items.Count > 0)
+                {
+                    _cmbSakin.SelectedIndex = 0;
+                }
+
+                HesapListesiniDoldur();
+                SatirSecildi();
             }
             catch (Exception ex)
             {
                 FormIskeleti.Hata(ex, "Sakin listesi yüklenemedi");
+            }
+        }
+
+        private void HesapListesiniDoldur(int seciliHesapId = 0)
+        {
+            _cmbHesap.Items.Clear();
+            _cmbHesap.Items.Add(new ListeKalemi(0, "(Giriş hesabı seçiniz)"));
+            foreach (System.Data.DataRow satir in Veritabani.TabloGetir(
+                @"SELECT KullaniciID, CONCAT(Ad, ' ', Soyad, ' (', KullaniciAdi, ')') AS Etiket
+                  FROM Kullanicilar
+                  WHERE RolAdi = @rol AND Durum = @durum
+                  ORDER BY Ad, Soyad",
+                ("@rol", Veritabani.RolSakin),
+                ("@durum", Veritabani.DurumAktif)).Rows)
+            {
+                _cmbHesap.Items.Add(new ListeKalemi(Convert.ToInt32(satir["KullaniciID"]), Convert.ToString(satir["Etiket"]) ?? ""));
+            }
+
+            _cmbHesap.SelectedIndex = 0;
+            if (seciliHesapId > 0)
+            {
+                for (int i = 0; i < _cmbHesap.Items.Count; i++)
+                {
+                    if (_cmbHesap.Items[i] is ListeKalemi kalem && kalem.Id == seciliHesapId)
+                    {
+                        _cmbHesap.SelectedIndex = i;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void SatirSecildi()
+        {
+            if (_dgv.CurrentRow == null || _dgv.CurrentRow.Cells["SakinID"].Value == null)
+            {
+                return;
+            }
+
+            _seciliSakinId = Convert.ToInt32(_dgv.CurrentRow.Cells["SakinID"].Value);
+            for (int i = 0; i < _cmbSakin.Items.Count; i++)
+            {
+                if (_cmbSakin.Items[i] is ListeKalemi kalem && kalem.Id == _seciliSakinId)
+                {
+                    _cmbSakin.SelectedIndex = i;
+                    break;
+                }
+            }
+
+            object? daireHam = _dgv.CurrentRow.Cells["DaireID"].Value;
+            int daireId = daireHam is null or DBNull ? 0 : Convert.ToInt32(daireHam);
+            for (int i = 0; i < _cmbDaire.Items.Count; i++)
+            {
+                if (_cmbDaire.Items[i] is ListeKalemi kalem && kalem.Id == daireId)
+                {
+                    _cmbDaire.SelectedIndex = i;
+                    break;
+                }
+            }
+
+            object? hesapHam = _dgv.CurrentRow.Cells["KullaniciID"].Value;
+            int hesapId = hesapHam is null or DBNull ? 0 : Convert.ToInt32(hesapHam);
+            if (hesapId <= 0)
+            {
+                string ad = Convert.ToString(_dgv.CurrentRow.Cells["Ad"].Value) ?? "";
+                string soyad = Convert.ToString(_dgv.CurrentRow.Cells["Soyad"].Value) ?? "";
+                hesapId = Veritabani.SakinHesapIdBul(ad, soyad);
+            }
+
+            HesapListesiniDoldur(hesapId);
+        }
+
+        private void BtnAta_Click(object? sender, EventArgs e)
+        {
+            if (_cmbSakin.SelectedItem is not ListeKalemi sakin)
+            {
+                FormIskeleti.Uyari("Önce listeden veya kutudan bir aktif sakin seçiniz.");
+                return;
+            }
+
+            if (_cmbDaire.SelectedItem is not ListeKalemi daire)
+            {
+                FormIskeleti.Uyari("Blok / daire seçiniz. Önce blok ve daire kaydı oluşturun.");
+                return;
+            }
+
+            if (_cmbHesap.SelectedItem is not ListeKalemi hesap || hesap.Id <= 0)
+            {
+                FormIskeleti.Uyari("Aidatların görünmesi için giriş hesabını seçiniz (ör. yigit).");
+                return;
+            }
+
+            try
+            {
+                (bool tamam, string mesaj) = Veritabani.SakinDaireyeBagla(sakin.Id, daire.Id, hesap.Id);
+                if (!tamam)
+                {
+                    FormIskeleti.Uyari(mesaj);
+                    return;
+                }
+
+                FormIskeleti.Bilgi(mesaj);
+                Yukle();
+            }
+            catch (Exception ex)
+            {
+                FormIskeleti.Hata(ex, "Daire ataması yapılamadı");
             }
         }
 
@@ -306,7 +483,11 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 return;
             }
 
-            int kullaniciId = _cmbKullanici.SelectedItem is ListeKalemi k && k.Id > 0 ? k.Id : 0;
+            if (_cmbHesap.SelectedItem is not ListeKalemi hesap || hesap.Id <= 0)
+            {
+                FormIskeleti.Uyari("Yeni sakin için giriş hesabı seçiniz. Aksi halde aidatlar hesapta görünmez.");
+                return;
+            }
 
             try
             {
@@ -316,26 +497,26 @@ namespace Apartman_Yönetim_Paneli_V0._1
                     return;
                 }
 
-                Veritabani.Calistir(
+                long sakinId = Veritabani.EkleVeId(
                     @"INSERT INTO Sakinler (DaireID, KullaniciID, Ad, Soyad, Telefon, Aktif)
                       VALUES (@daire, @kullanici, @ad, @soyad, @telefon, 1)",
                     ("@daire", daire.Id),
-                    ("@kullanici", kullaniciId == 0 ? null : kullaniciId),
+                    ("@kullanici", hesap.Id),
                     ("@ad", _txtAd.Text.Trim()),
                     ("@soyad", _txtSoyad.Text.Trim()),
                     ("@telefon", string.IsNullOrWhiteSpace(_txtTelefon.Text) ? null : _txtTelefon.Text.Trim()));
 
-                if (kullaniciId > 0)
+                (bool tamam, string mesaj) = Veritabani.SakinDaireyeBagla((int)sakinId, daire.Id, hesap.Id);
+                if (!tamam)
                 {
-                    Veritabani.Calistir("UPDATE Daireler SET KullaniciID = @k WHERE DaireID = @d", ("@k", kullaniciId), ("@d", daire.Id));
-                    Veritabani.Calistir("UPDATE Kullanicilar SET Telefon = COALESCE(Telefon, @t) WHERE KullaniciID = @k",
-                        ("@t", _txtTelefon.Text.Trim()), ("@k", kullaniciId));
+                    FormIskeleti.Uyari(mesaj);
+                    return;
                 }
 
                 _txtAd.Clear();
                 _txtSoyad.Clear();
                 _txtTelefon.Clear();
-                FormIskeleti.Bilgi("Sakin kaydı oluşturuldu.");
+                FormIskeleti.Bilgi("Sakin kaydı oluşturuldu, daire ve giriş hesabına bağlandı.");
                 Yukle();
             }
             catch (Exception ex)

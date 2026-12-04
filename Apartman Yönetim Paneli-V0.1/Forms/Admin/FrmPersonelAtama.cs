@@ -123,7 +123,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
                     ekleKomut.Parameters.AddWithValue("@ad", ad);
                     ekleKomut.Parameters.AddWithValue("@soyad", soyad);
                     ekleKomut.Parameters.AddWithValue("@kullaniciAdi", kullaniciAdi);
-                    ekleKomut.Parameters.AddWithValue("@sifre", sifre);
+                    ekleKomut.Parameters.AddWithValue("@sifre", SifreKoruma.Ozetle(sifre));
                     ekleKomut.Parameters.AddWithValue("@rolAdi", rolAdi);
                     ekleKomut.ExecuteNonQuery();
                 }
