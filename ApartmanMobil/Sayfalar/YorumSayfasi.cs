@@ -27,7 +27,6 @@ public sealed class YorumSayfasi : TemelSayfa
         int id = _duyuruId;
         List<Satir> kayitlar = await Task.Run(() =>
         {
-            Islemler.YorumTablosunuHazirla();
             return Listeler.Yorumlar(id);
         });
         Arayuz.Listele(_liste, kayitlar.Select(s => Arayuz.Kart(new VerticalStackLayout

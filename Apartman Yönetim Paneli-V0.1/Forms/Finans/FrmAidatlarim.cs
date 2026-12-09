@@ -17,15 +17,14 @@ namespace Apartman_Yönetim_Paneli_V0._1
             try
             {
                 dgv.DataSource = Veritabani.TabloGetir(
-                    @"SELECT CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire, dnm.Donem,
-                             b.Tutar, b.KalanTutar, b.Durum, dnm.SonOdemeTarihi
-                      FROM AidatBorclari b
-                      INNER JOIN Daireler d ON d.DaireID = b.DaireID
-                      INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = b.AidatDonemID
+                    @"SELECT " + Veritabani.DaireEtiketSql + @" AS Daire, dnm.Donem,
+                             borc.Tutar, borc.KalanTutar, borc.Durum, dnm.SonOdemeTarihi
+                      FROM AidatBorclari borc
+                      INNER JOIN Daireler d ON d.DaireID = borc.DaireID
+                      INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+                      INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = borc.AidatDonemID
                       WHERE d.DaireID IN (
                           SELECT DaireID FROM Sakinler WHERE KullaniciID = @id AND Aktif = 1
-                          UNION
-                          SELECT DaireID FROM Daireler WHERE KullaniciID = @id
                       )
                       ORDER BY dnm.Donem DESC",
                     ("@id", kullaniciId));

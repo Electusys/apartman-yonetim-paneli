@@ -12,11 +12,11 @@ public sealed class PersonelSayfasi : TemelSayfa
 
     public PersonelSayfasi() : base("Personel")
     {
-        _rol = Arayuz.Secim("Rol", new List<string> { Veritabani.RolMuhasebeci, Veritabani.RolTeknisyen, Veritabani.RolGuvenlik });
+        _rol = Arayuz.Secim("Rol", new List<string> { Veritabani.RolTeknisyen, Veritabani.RolGuvenlik });
         Button olustur = Arayuz.Birincil("Personel oluştur");
         olustur.Clicked += async (_, _) => await Guvenli(Olustur, "Personel oluşturulurken bir hata oluştu");
 
-        Kok.Add(Arayuz.Yazi("Muhasebeci, teknisyen veya güvenlik hesabı oluşturabilirsiniz.", soluk: true, boyut: 13));
+        Kok.Add(Arayuz.Yazi("Teknisyen veya güvenlik hesabı oluşturabilirsiniz.", soluk: true, boyut: 13));
         Kok.Add(Arayuz.Alan("Ad", _ad));
         Kok.Add(Arayuz.Alan("Soyad", _soyad));
         Kok.Add(Arayuz.Alan("Kullanıcı adı", _kullanici));

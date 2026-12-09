@@ -15,7 +15,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             Veri sorumlusu, bu paneli işleten apartman yönetimidir. Yönetim, sakin, personel ve ziyaret kayıtlarını yalnızca apartmanın işletilmesi için tutar.
 
             2. İşlenen veriler
-            Kimlik ve iletişim: ad, soyad, kullanıcı adı, daire, telefon.
+            Kimlik ve iletişim: ad, soyad, kullanıcı adı, daire, telefon, acil durum iletişim.
             Hesap: şifre ve rol.
             İşletme kayıtları: aidat ve ödeme bilgisi, gider, duyuru, arıza, ziyaret, kargo, plaka, geçici park izni, olay ve yönetim bileti.
 

@@ -53,10 +53,11 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 GuvenlikOrtak.DaireCombo(_cmbDaire, true);
                 _dgv.DataSource = Veritabani.TabloGetir(
                     @"SELECT b.BiletID, b.Konu, b.SakinAdSoyad,
-                             CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+                             " + Veritabani.DaireEtiketSql + @" AS Daire,
                              b.OlusturmaTarihi
                       FROM YonetimBiletleri b
                       LEFT JOIN Daireler d ON d.DaireID = b.DaireID
+                      LEFT JOIN Bloklar bl ON bl.BlokID = d.BlokID
                       WHERE b.OlusturanKullaniciID = @id
                       ORDER BY b.BiletID DESC",
                     ("@id", _kullaniciId));

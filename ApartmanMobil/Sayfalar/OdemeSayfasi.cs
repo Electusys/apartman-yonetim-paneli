@@ -7,20 +7,30 @@ public sealed class OdemeSayfasi : TemelSayfa
     private readonly Oturum _oturum;
     private readonly Entry _tutar = Arayuz.Kutu("0", klavye: Keyboard.Numeric);
     private readonly DatePicker _tarih = Arayuz.Tarih();
-    private readonly Picker _yontem = Arayuz.Secim("Yöntem", new List<string> { "Nakit", "Havale", "EFT", "Kredi Kartı" });
+    private readonly Picker _yontem;
+    private readonly bool _kendiBorclari;
     private readonly Label _ozet = new Label { Text = "Bir borç satırı seçiniz.", TextColor = Tema.Vurgu, FontSize = 13 };
     private readonly VerticalStackLayout _borclar = new VerticalStackLayout { Spacing = 8 };
     private readonly VerticalStackLayout _odemeler = new VerticalStackLayout { Spacing = 8 };
     private List<Satir> _borcKayitlari = new List<Satir>();
     private int _seciliId;
 
-    public OdemeSayfasi(Oturum oturum) : base("Ödemeler")
+    public OdemeSayfasi(Oturum oturum, bool kendiBorclari = false) : base(kendiBorclari ? "Ödeme Bildir" : "Ödemeler")
     {
         _oturum = oturum;
+        _kendiBorclari = kendiBorclari;
+        _yontem = Arayuz.Secim("Yöntem", kendiBorclari
+            ? new List<string> { "Havale", "EFT", "Kredi Kartı" }
+            : new List<string> { "Nakit", "Havale", "EFT", "Kredi Kartı" });
         Button kaydet = Arayuz.Birincil("Ödemeyi kaydet");
         kaydet.Clicked += async (_, _) => await Guvenli(Kaydet, "Ödeme kaydedilemedi");
 
-        Kok.Add(Arayuz.Yazi("Daire aidat borcunu seçip ödemeyi kaydedin.", soluk: true, boyut: 13));
+        Kok.Add(Arayuz.Yazi(
+            kendiBorclari
+                ? "Dairenizin borcunu seçip havale/EFT veya kart ile ödeme kaydı bırakın."
+                : "Daire aidat borcunu seçip ödemeyi kaydedin.",
+            soluk: true,
+            boyut: 13));
         Kok.Add(Arayuz.Baslik("BORÇLAR"));
         Kok.Add(_borclar);
         Kok.Add(_ozet);
@@ -34,7 +44,10 @@ public sealed class OdemeSayfasi : TemelSayfa
 
     protected override async Task Yukle()
     {
-        (List<Satir> borclar, List<Satir> odemeler) = await Task.Run(() => (Listeler.AcikBorclar(), Listeler.Odemeler()));
+        int id = _oturum.Id;
+        bool kendi = _kendiBorclari;
+        (List<Satir> borclar, List<Satir> odemeler) = await Task.Run(() =>
+            (Listeler.AcikBorclar(kendi ? id : 0), Listeler.Odemeler(kendi ? id : 0)));
         _borcKayitlari = borclar;
         if (_borcKayitlari.All(s => s.Tam("AidatBorcID") != _seciliId))
         {

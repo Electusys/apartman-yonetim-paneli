@@ -102,9 +102,9 @@ public static class Islemler
             return new Sonuc(false, "Şifreler birbiriyle eşleşmiyor.");
         }
 
-        if (rolAdi != Veritabani.RolMuhasebeci && rolAdi != Veritabani.RolTeknisyen && rolAdi != Veritabani.RolGuvenlik)
+        if (rolAdi != Veritabani.RolTeknisyen && rolAdi != Veritabani.RolGuvenlik)
         {
-            return new Sonuc(false, "Yönetici yalnızca muhasebeci, teknisyen veya güvenlik atayabilir.");
+            return new Sonuc(false, "Yönetici yalnızca teknisyen veya güvenlik atayabilir.");
         }
 
         return KullaniciEkle(ad, soyad, kullaniciAdi, sifre, rolAdi,
@@ -139,20 +139,26 @@ public static class Islemler
             return new Sonuc(false, "Zorunlu bilgiler eksik. Blok ve daire numarasını giriniz.");
         }
 
-        if (Veritabani.Sayi("SELECT COUNT(*) FROM Daireler WHERE Blok = @blok AND DaireNo = @no", ("@blok", blok), ("@no", daireNo.Trim())) > 0)
+        int blokId = Veritabani.Sayi("SELECT BlokID FROM Bloklar WHERE BlokAdi = @ad LIMIT 1", ("@ad", blok));
+        if (blokId == 0)
+        {
+            return new Sonuc(false, "Seçilen blok bulunamadı.");
+        }
+
+        if (Veritabani.Sayi("SELECT COUNT(*) FROM Daireler WHERE BlokID = @blok AND DaireNo = @no", ("@blok", blokId), ("@no", daireNo.Trim())) > 0)
         {
             return new Sonuc(false, "Aynı blokta bu daire numarası zaten var. Mükerrer kayıt engellendi.");
         }
 
         Veritabani.Calistir(
-            "INSERT INTO Daireler (Blok, DaireNo, Kat) VALUES (@blok, @no, @kat)",
-            ("@blok", blok),
+            "INSERT INTO Daireler (BlokID, DaireNo, Kat) VALUES (@blok, @no, @kat)",
+            ("@blok", blokId),
             ("@no", daireNo.Trim()),
             ("@kat", kat));
         return new Sonuc(true, "Daire kaydı oluşturuldu.");
     }
 
-    public static Sonuc SakinEkle(string ad, string soyad, string telefon, int daireId, int kullaniciId)
+    public static Sonuc SakinEkle(string ad, string soyad, string telefon, string acil, int daireId, int kullaniciId)
     {
         if (string.IsNullOrWhiteSpace(ad) || string.IsNullOrWhiteSpace(soyad))
         {
@@ -165,17 +171,17 @@ public static class Islemler
         }
 
         Veritabani.Calistir(
-            @"INSERT INTO Sakinler (DaireID, KullaniciID, Ad, Soyad, Telefon, Aktif)
-              VALUES (@daire, @kullanici, @ad, @soyad, @telefon, 1)",
+            @"INSERT INTO Sakinler (DaireID, KullaniciID, Ad, Soyad, Telefon, AcilIletisim, Aktif)
+              VALUES (@daire, @kullanici, @ad, @soyad, @telefon, @acil, 1)",
             ("@daire", daireId),
             ("@kullanici", kullaniciId == 0 ? null : kullaniciId),
             ("@ad", ad.Trim()),
             ("@soyad", soyad.Trim()),
-            ("@telefon", string.IsNullOrWhiteSpace(telefon) ? null : telefon.Trim()));
+            ("@telefon", string.IsNullOrWhiteSpace(telefon) ? null : telefon.Trim()),
+            ("@acil", string.IsNullOrWhiteSpace(acil) ? null : acil.Trim()));
 
         if (kullaniciId > 0)
         {
-            Veritabani.Calistir("UPDATE Daireler SET KullaniciID = @k WHERE DaireID = @d", ("@k", kullaniciId), ("@d", daireId));
             Veritabani.Calistir(
                 "UPDATE Kullanicilar SET Telefon = COALESCE(Telefon, @t) WHERE KullaniciID = @k",
                 ("@t", telefon.Trim()),
@@ -324,22 +330,6 @@ public static class Islemler
             ("@tarih", tarih.Date),
             ("@kullanici", kullaniciId));
         return new Sonuc(true, "Gider kaydı oluşturuldu.");
-    }
-
-    public static void YorumTablosunuHazirla()
-    {
-        Veritabani.Calistir(
-            @"CREATE TABLE IF NOT EXISTS DuyuruYorumlari (
-                YorumID INT AUTO_INCREMENT PRIMARY KEY,
-                DuyuruID INT NOT NULL,
-                KullaniciID INT NOT NULL,
-                Yorum TEXT NOT NULL,
-                Tarih DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT FK_Yorum_Duyuru FOREIGN KEY (DuyuruID) REFERENCES Duyurular (DuyuruID)
-                    ON UPDATE CASCADE ON DELETE CASCADE,
-                CONSTRAINT FK_Yorum_Kullanici FOREIGN KEY (KullaniciID) REFERENCES Kullanicilar (KullaniciID)
-                    ON UPDATE CASCADE ON DELETE CASCADE
-              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
 
     public static Sonuc DuyuruYayimla(int kullaniciId, string baslik, string icerik, DateTime tarih)

@@ -20,6 +20,14 @@ namespace Apartman_Yönetim_Paneli_V0._1
 
             _txtAra = FormIskeleti.Metin();
             _txtAra.MaxLength = 50;
+            _txtAra.KeyDown += (_, e) =>
+            {
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    Yukle();
+                }
+            };
             Button btnAra = FormIskeleti.Birincil("Listele");
             btnAra.Click += (_, _) => Yukle();
             Label uyari = new Label
@@ -51,17 +59,25 @@ namespace Apartman_Yönetim_Paneli_V0._1
             try
             {
                 string aranan = _txtAra.Text.Trim();
+                string katla = LatinKatla(aranan);
                 _dgv.DataSource = Veritabani.TabloGetir(
-                    @"SELECT Ad, Soyad, Daire, AcilIletisim
-                      FROM vw_GuvenlikSakinRehberi
-                      WHERE @ara = ''
-                         OR Ad LIKE @like
-                         OR Soyad LIKE @like
-                         OR Daire LIKE @like
-                         OR AcilIletisim LIKE @like
-                      ORDER BY Daire, Ad, Soyad",
+                    @"SELECT s.Ad, s.Soyad, " + Veritabani.DaireEtiketSql + @" AS Daire,
+                             COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon, '') AS AcilIletisim
+                      FROM Sakinler s
+                      INNER JOIN Daireler d ON d.DaireID = s.DaireID
+                      INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+                      WHERE s.Aktif = 1
+                        AND (@ara = ''
+                         OR s.Ad LIKE @like OR s.Soyad LIKE @like
+                         OR CONCAT(s.Ad, ' ', s.Soyad) LIKE @like
+                         OR s.Ad LIKE @katla OR s.Soyad LIKE @katla
+                         OR CONCAT(s.Ad, ' ', s.Soyad) LIKE @katla
+                         OR " + Veritabani.DaireEtiketSql + @" LIKE @like
+                         OR COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon, '') LIKE @like)
+                      ORDER BY bl.BlokAdi, d.DaireNo, s.Ad, s.Soyad",
                     ("@ara", aranan),
-                    ("@like", "%" + aranan + "%"));
+                    ("@like", "%" + aranan + "%"),
+                    ("@katla", "%" + katla + "%"));
                 UiTema.KolonBasliklari(_dgv, ("AcilIletisim", "Acil iletişim"));
                 GuvenlikOrtak.Yaz(_kullaniciId, "Sakin rehberi", string.IsNullOrEmpty(aranan) ? "Rehber listelendi." : "Rehberde arama yapıldı.");
             }
@@ -69,6 +85,17 @@ namespace Apartman_Yönetim_Paneli_V0._1
             {
                 FormIskeleti.Hata(ex, "Sakin rehberi yüklenemedi");
             }
+        }
+
+        private static string LatinKatla(string metin)
+        {
+            return metin
+                .Replace("ç", "c").Replace("Ç", "C")
+                .Replace("ğ", "g").Replace("Ğ", "G")
+                .Replace("ı", "i").Replace("İ", "I")
+                .Replace("ö", "o").Replace("Ö", "O")
+                .Replace("ş", "s").Replace("Ş", "S")
+                .Replace("ü", "u").Replace("Ü", "U");
         }
     }
 }

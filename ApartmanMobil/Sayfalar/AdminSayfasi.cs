@@ -18,7 +18,7 @@ public sealed class AdminSayfasi : TemelSayfa
         olustur.Clicked += async (_, _) => await Guvenli(Olustur, "Yönetici oluşturulurken bir hata oluştu");
 
         Kok.Add(Arayuz.Yazi(oturum.AdSoyad, kalin: true));
-        Kok.Add(Arayuz.Yazi("Yönetici rolünü yalnızca Admin atar. Muhasebeci ve teknisyen ataması yönetici panelinden yapılır.", soluk: true, boyut: 13));
+        Kok.Add(Arayuz.Yazi("Yönetici rolünü yalnızca Admin atar. Teknisyen ve güvenlik ataması yönetici panelinden yapılır.", soluk: true, boyut: 13));
         Kok.Add(Arayuz.Alan("Ad", _ad));
         Kok.Add(Arayuz.Alan("Soyad", _soyad));
         Kok.Add(Arayuz.Alan("Kullanıcı adı", _kullanici));

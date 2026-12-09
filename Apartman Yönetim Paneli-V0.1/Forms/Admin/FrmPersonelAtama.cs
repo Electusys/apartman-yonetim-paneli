@@ -45,17 +45,16 @@ namespace Apartman_Yönetim_Paneli_V0._1
             UiTema.SolSeritKur(
                 pnlSol,
                 "Personel Atama",
-                "Muhasebeci, teknisyen veya güvenlik hesabı oluşturabilirsiniz.",
+                "Teknisyen veya güvenlik hesabı oluşturabilirsiniz.",
                 kullanici,
                 btnGeri);
 
             cmbRol.Items.Clear();
-            cmbRol.Items.Add(Veritabani.RolMuhasebeci);
             cmbRol.Items.Add(Veritabani.RolTeknisyen);
             cmbRol.Items.Add(Veritabani.RolGuvenlik);
             cmbRol.SelectedIndex = 0;
             lblBaslik.Text = "Personel Oluştur";
-            lblAltBaslik.Text = "Rol olarak muhasebeci, teknisyen veya güvenlik seçilebilir.";
+            lblAltBaslik.Text = "Rol olarak teknisyen veya güvenlik seçilebilir.";
 
             UiTema.Tablo(dgvPersonel);
             PersonelleriYukle();
@@ -85,9 +84,9 @@ namespace Apartman_Yönetim_Paneli_V0._1
             }
 
             string rolAdi = cmbRol.SelectedItem?.ToString() ?? string.Empty;
-            if (rolAdi != Veritabani.RolMuhasebeci && rolAdi != Veritabani.RolTeknisyen && rolAdi != Veritabani.RolGuvenlik)
+            if (rolAdi != Veritabani.RolTeknisyen && rolAdi != Veritabani.RolGuvenlik)
             {
-                MessageBox.Show("Yönetici yalnızca muhasebeci, teknisyen veya güvenlik atayabilir.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Yönetici yalnızca teknisyen veya güvenlik atayabilir.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 

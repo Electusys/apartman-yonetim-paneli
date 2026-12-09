@@ -13,7 +13,7 @@ public sealed class DuyuruSayfasi : TemelSayfa
     {
         _oturum = oturum;
         _baslik.MaxLength = 120;
-        if (oturum.YoneticiMi)
+        if (oturum.YoneticiMi || oturum.AdminMi)
         {
             Button yayimla = Arayuz.Birincil("Duyuruyu yayımla");
             yayimla.Clicked += async (_, _) => await Guvenli(Yayimla, "Duyuru yayımlanamadı");
@@ -35,10 +35,9 @@ public sealed class DuyuruSayfasi : TemelSayfa
 
     protected override async Task Yukle()
     {
-        bool yonetici = _oturum.YoneticiMi;
+        bool yonetici = _oturum.YoneticiMi || _oturum.AdminMi;
         List<Satir> kayitlar = await Task.Run(() =>
         {
-            Islemler.YorumTablosunuHazirla();
             return Listeler.Duyurular(yonetici);
         });
 

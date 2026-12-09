@@ -189,6 +189,12 @@ namespace Apartman_Yönetim_Paneli_V0._1
                     sutun.HeaderText = baslik;
                 }
             }
+
+            foreach (DataGridViewColumn sutun in grid.Columns)
+            {
+                sutun.DefaultCellStyle.NullValue = "";
+                sutun.DefaultCellStyle.DataSourceNullValue = "";
+            }
         }
 
         public static Button MenuButonu(string metin) => NavButonu("●", metin);

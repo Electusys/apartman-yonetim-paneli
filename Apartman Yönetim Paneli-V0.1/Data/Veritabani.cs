@@ -33,16 +33,16 @@ namespace Apartman_Yönetim_Paneli_V0._1
 
         // Roller hiyerarşisi:
         // Admin → apartman yöneticisi oluşturur
-        // Apartman Yöneticisi → muhasebeci, teknisyen ve güvenlik atar
+        // Apartman Yöneticisi → teknisyen ve güvenlik atar
         // Diğerleri kendi panellerine girer
         public const string RolAdmin = "Admin";
         public const string RolYonetici = "Apartman Yöneticisi";
-        public const string RolMuhasebeci = "Muhasebeci";
         public const string RolTeknisyen = "Teknisyen";
         public const string RolGuvenlik = "Güvenlik";
         public const string RolSakin = "Apartman Sakini";
         public const string GuvenlikKullaniciAdi = "güvenlik";
         public const string GuvenlikSifre = "1234";
+        public const string DaireEtiketSql = "CONCAT(IFNULL(bl.BlokAdi, '-'), ' / ', d.DaireNo)";
         public const string DurumAktif = "Aktif";
         public const string DurumPasif = "Pasif";
         public const string ArizaBeklemede = "Beklemede";
@@ -110,9 +110,10 @@ namespace Apartman_Yönetim_Paneli_V0._1
         public static List<ListeKalemi> DaireListesi()
         {
             DataTable tablo = TabloGetir(
-                @"SELECT DaireID, CONCAT(IFNULL(Blok, '-'), ' / ', DaireNo) AS Etiket
-                  FROM Daireler
-                  ORDER BY Blok, DaireNo");
+                @"SELECT d.DaireID, " + DaireEtiketSql + @" AS Etiket
+                  FROM Daireler d
+                  INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+                  ORDER BY bl.BlokAdi, d.DaireNo");
             List<ListeKalemi> liste = new List<ListeKalemi>();
             foreach (DataRow satir in tablo.Rows)
             {
@@ -125,16 +126,11 @@ namespace Apartman_Yönetim_Paneli_V0._1
         public static List<ListeKalemi> KullaniciDaireleri(int kullaniciId)
         {
             DataTable tablo = TabloGetir(
-                @"SELECT DISTINCT DaireID, Etiket FROM (
-                      SELECT d.DaireID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Etiket
-                      FROM Sakinler s
-                      INNER JOIN Daireler d ON d.DaireID = s.DaireID
-                      WHERE s.KullaniciID = @id AND s.Aktif = 1
-                      UNION
-                      SELECT d.DaireID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Etiket
-                      FROM Daireler d
-                      WHERE d.KullaniciID = @id
-                  ) t
+                @"SELECT DISTINCT d.DaireID, " + DaireEtiketSql + @" AS Etiket
+                  FROM Sakinler s
+                  INNER JOIN Daireler d ON d.DaireID = s.DaireID
+                  INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+                  WHERE s.KullaniciID = @id AND s.Aktif = 1
                   ORDER BY Etiket",
                 ("@id", kullaniciId));
             List<ListeKalemi> liste = new List<ListeKalemi>();
@@ -170,12 +166,13 @@ namespace Apartman_Yönetim_Paneli_V0._1
         {
             using MySqlConnection baglanti = new MySqlConnection(ConnectionString);
             baglanti.Open();
+            EksikSutunuEkle(baglanti, "Sakinler", "AcilIletisim",
+                "ALTER TABLE Sakinler ADD COLUMN AcilIletisim VARCHAR(20) NULL AFTER Telefon");
             DuzSifreleriOzetle(baglanti);
 
             // Önce rol sözlüğünü doldur; kullanıcı kaydı RolAdi metnine bağlıdır.
             RoluEkle(baglanti, RolAdmin);
             RoluEkle(baglanti, RolYonetici);
-            RoluEkle(baglanti, RolMuhasebeci);
             RoluEkle(baglanti, RolTeknisyen);
             RoluEkle(baglanti, RolGuvenlik);
             RoluEkle(baglanti, RolSakin);
@@ -201,6 +198,30 @@ namespace Apartman_Yönetim_Paneli_V0._1
             }
 
             GuvenlikHesabiniHazirla(baglanti);
+        }
+
+        private static void EksikSutunuEkle(MySqlConnection baglanti, string tablo, string sutun, string alterSql)
+        {
+            try
+            {
+                using MySqlCommand kontrol = new MySqlCommand(
+                    @"SELECT COUNT(*) FROM information_schema.columns
+                      WHERE table_schema = DATABASE() AND table_name = @tablo AND column_name = @sutun",
+                    baglanti);
+                kontrol.Parameters.AddWithValue("@tablo", tablo);
+                kontrol.Parameters.AddWithValue("@sutun", sutun);
+                if (Convert.ToInt32(kontrol.ExecuteScalar()) > 0)
+                {
+                    return;
+                }
+
+                using MySqlCommand alter = new MySqlCommand(alterSql, baglanti);
+                alter.ExecuteNonQuery();
+            }
+            catch (MySqlException)
+            {
+                // Yetki yoksa veya tablo yoksa ekranlar mevcut şemayla devam eder.
+            }
         }
 
         /// <summary>

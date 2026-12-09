@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS Sakinler (
     Ad              VARCHAR(50)  NOT NULL,
     Soyad           VARCHAR(50)  NOT NULL,
     Telefon         VARCHAR(20)  NULL,
+    AcilIletisim    VARCHAR(20)  NULL,
     Aktif           TINYINT(1)   NOT NULL DEFAULT 1,
     KayitTarihi     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT FK_Sakinler_Daire
@@ -103,7 +104,7 @@ CREATE TABLE IF NOT EXISTS AidatBorclari (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- -----------------------------------------------------------------------------
--- Tablo 6 — Aidat Ödeme (aktör: Muhasebeci, Yönetici)
+-- Tablo 6 — Aidat Ödeme (aktör: Yönetici, Admin; sakin kendi dairesi)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS Odemeler (
     OdemeID         INT AUTO_INCREMENT PRIMARY KEY,
@@ -122,7 +123,7 @@ CREATE TABLE IF NOT EXISTS Odemeler (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- -----------------------------------------------------------------------------
--- Tablo 7 — Ortak Gider Kaydı (aktör: Yönetici, Muhasebeci)
+-- Tablo 7 — Ortak Gider Kaydı (aktör: Yönetici, Admin)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS Giderler (
     GiderID         INT AUTO_INCREMENT PRIMARY KEY,

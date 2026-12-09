@@ -44,9 +44,8 @@ public static class Listeler
         return Veritabani.Satirlar(
             @"SELECT KullaniciID, Ad, Soyad, KullaniciAdi, RolAdi
               FROM Kullanicilar
-              WHERE RolAdi IN (@muhasebeci, @teknisyen, @guvenlik)
+              WHERE RolAdi IN (@teknisyen, @guvenlik)
               ORDER BY RolAdi, KullaniciID DESC",
-            ("@muhasebeci", Veritabani.RolMuhasebeci),
             ("@teknisyen", Veritabani.RolTeknisyen),
             ("@guvenlik", Veritabani.RolGuvenlik));
     }
@@ -60,7 +59,10 @@ public static class Listeler
     public static List<Satir> Daireler()
     {
         return Veritabani.Satirlar(
-            "SELECT DaireID, Blok, DaireNo, Kat, KullaniciID FROM Daireler ORDER BY Blok, DaireNo");
+            @"SELECT d.DaireID, bl.BlokAdi AS Blok, d.DaireNo, d.Kat
+              FROM Daireler d
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+              ORDER BY bl.BlokAdi, d.DaireNo");
     }
 
     public static List<string> BlokAdlari()
@@ -75,11 +77,13 @@ public static class Listeler
     {
         return Veritabani.Satirlar(
             @"SELECT s.SakinID, s.Ad, s.Soyad, s.Telefon,
-                     CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+                     COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon, '') AS AcilIletisim,
+                     " + Veritabani.DaireEtiketSql + @" AS Daire,
                      IFNULL(k.KullaniciAdi, '') AS KullaniciAdi,
                      CASE WHEN s.Aktif = 1 THEN 'Aktif' ELSE 'Pasif' END AS Durum
               FROM Sakinler s
               INNER JOIN Daireler d ON d.DaireID = s.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
               LEFT JOIN Kullanicilar k ON k.KullaniciID = s.KullaniciID
               ORDER BY s.SakinID DESC");
     }
@@ -100,35 +104,52 @@ public static class Listeler
     public static List<Satir> AidatBorclari()
     {
         return Veritabani.Satirlar(
-            @"SELECT b.AidatBorcID, dnm.Donem, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
-                     b.Tutar, b.KalanTutar, b.Durum, dnm.SonOdemeTarihi
-              FROM AidatBorclari b
-              INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = b.AidatDonemID
-              INNER JOIN Daireler d ON d.DaireID = b.DaireID
-              ORDER BY dnm.Donem DESC, d.Blok, d.DaireNo");
+            @"SELECT borc.AidatBorcID, dnm.Donem, " + Veritabani.DaireEtiketSql + @" AS Daire,
+                     borc.Tutar, borc.KalanTutar, borc.Durum, dnm.SonOdemeTarihi
+              FROM AidatBorclari borc
+              INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = borc.AidatDonemID
+              INNER JOIN Daireler d ON d.DaireID = borc.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+              ORDER BY dnm.Donem DESC, bl.BlokAdi, d.DaireNo");
     }
 
-    public static List<Satir> AcikBorclar()
+    public static List<Satir> AcikBorclar(int sakinId = 0)
     {
-        return Veritabani.Satirlar(
-            @"SELECT b.AidatBorcID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire, dnm.Donem,
-                     b.Tutar, b.KalanTutar, b.Durum
-              FROM AidatBorclari b
-              INNER JOIN Daireler d ON d.DaireID = b.DaireID
-              INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = b.AidatDonemID
-              ORDER BY b.KalanTutar DESC, dnm.Donem DESC");
+        string sql = @"SELECT borc.AidatBorcID, " + Veritabani.DaireEtiketSql + @" AS Daire, dnm.Donem,
+                     borc.Tutar, borc.KalanTutar, borc.Durum
+              FROM AidatBorclari borc
+              INNER JOIN Daireler d ON d.DaireID = borc.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+              INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = borc.AidatDonemID";
+        if (sakinId > 0)
+        {
+            sql += " WHERE d.DaireID IN (SELECT DaireID FROM Sakinler WHERE KullaniciID = @id AND Aktif = 1)";
+            sql += " ORDER BY borc.KalanTutar DESC, dnm.Donem DESC";
+            return Veritabani.Satirlar(sql, ("@id", sakinId));
+        }
+
+        sql += " ORDER BY borc.KalanTutar DESC, dnm.Donem DESC";
+        return Veritabani.Satirlar(sql);
     }
 
-    public static List<Satir> Odemeler()
+    public static List<Satir> Odemeler(int sakinId = 0)
     {
-        return Veritabani.Satirlar(
-            @"SELECT o.OdemeID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire, dnm.Donem,
+        string sql = @"SELECT o.OdemeID, " + Veritabani.DaireEtiketSql + @" AS Daire, dnm.Donem,
                      o.Tutar, o.OdemeTarihi, o.OdemeYontemi
               FROM Odemeler o
-              INNER JOIN AidatBorclari b ON b.AidatBorcID = o.AidatBorcID
-              INNER JOIN Daireler d ON d.DaireID = b.DaireID
-              INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = b.AidatDonemID
-              ORDER BY o.OdemeID DESC");
+              INNER JOIN AidatBorclari borc ON borc.AidatBorcID = o.AidatBorcID
+              INNER JOIN Daireler d ON d.DaireID = borc.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+              INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = borc.AidatDonemID";
+        if (sakinId > 0)
+        {
+            sql += " WHERE d.DaireID IN (SELECT DaireID FROM Sakinler WHERE KullaniciID = @id AND Aktif = 1)";
+            sql += " ORDER BY o.OdemeID DESC";
+            return Veritabani.Satirlar(sql, ("@id", sakinId));
+        }
+
+        sql += " ORDER BY o.OdemeID DESC";
+        return Veritabani.Satirlar(sql);
     }
 
     public static List<Satir> Giderler()
@@ -167,11 +188,12 @@ public static class Listeler
     public static List<Satir> Arizalar()
     {
         return Veritabani.Satirlar(
-            @"SELECT a.ArizaID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+            @"SELECT a.ArizaID, " + Veritabani.DaireEtiketSql + @" AS Daire,
                      CONCAT(k.Ad, ' ', k.Soyad) AS Bildiren, a.Alan, a.Kategori, a.Aciklama,
                      a.Oncelik, a.Durum, a.CozumNotu, a.OlusturmaTarihi
               FROM ArizaBildirimleri a
               INNER JOIN Daireler d ON d.DaireID = a.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
               INNER JOIN Kullanicilar k ON k.KullaniciID = a.BildirenKullaniciID
               ORDER BY a.ArizaID DESC");
     }
@@ -179,15 +201,14 @@ public static class Listeler
     public static List<Satir> Aidatlarim(int kullaniciId)
     {
         return Veritabani.Satirlar(
-            @"SELECT CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire, dnm.Donem,
-                     b.Tutar, b.KalanTutar, b.Durum, dnm.SonOdemeTarihi
-              FROM AidatBorclari b
-              INNER JOIN Daireler d ON d.DaireID = b.DaireID
-              INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = b.AidatDonemID
+            @"SELECT " + Veritabani.DaireEtiketSql + @" AS Daire, dnm.Donem,
+                     borc.Tutar, borc.KalanTutar, borc.Durum, dnm.SonOdemeTarihi
+              FROM AidatBorclari borc
+              INNER JOIN Daireler d ON d.DaireID = borc.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+              INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = borc.AidatDonemID
               WHERE d.DaireID IN (
                   SELECT DaireID FROM Sakinler WHERE KullaniciID = @id AND Aktif = 1
-                  UNION
-                  SELECT DaireID FROM Daireler WHERE KullaniciID = @id
               )
               ORDER BY dnm.Donem DESC",
             ("@id", kullaniciId));

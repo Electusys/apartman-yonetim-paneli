@@ -81,12 +81,13 @@ namespace Apartman_Yönetim_Paneli_V0._1
             try
             {
                 _dgv.DataSource = Veritabani.TabloGetir(
-                    @"SELECT b.AidatBorcID, dnm.Donem, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
-                             b.Tutar, b.KalanTutar, b.Durum, dnm.SonOdemeTarihi
-                      FROM AidatBorclari b
-                      INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = b.AidatDonemID
-                      INNER JOIN Daireler d ON d.DaireID = b.DaireID
-                      ORDER BY dnm.Donem DESC, d.Blok, d.DaireNo");
+                    @"SELECT borc.AidatBorcID, dnm.Donem, " + Veritabani.DaireEtiketSql + @" AS Daire,
+                             borc.Tutar, borc.KalanTutar, borc.Durum, dnm.SonOdemeTarihi
+                      FROM AidatBorclari borc
+                      INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = borc.AidatDonemID
+                      INNER JOIN Daireler d ON d.DaireID = borc.DaireID
+                      INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+                      ORDER BY dnm.Donem DESC, bl.BlokAdi, d.DaireNo");
                 UiTema.KolonBasliklari(_dgv,
                     ("AidatBorcID", "ID"),
                     ("KalanTutar", "Kalan"),

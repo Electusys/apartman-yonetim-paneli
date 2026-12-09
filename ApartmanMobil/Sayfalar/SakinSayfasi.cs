@@ -5,6 +5,7 @@ public sealed class SakinSayfasi : TemelSayfa
     private readonly Entry _ad = Arayuz.Kutu("Ad");
     private readonly Entry _soyad = Arayuz.Kutu("Soyad");
     private readonly Entry _telefon = Arayuz.Kutu("Telefon", klavye: Keyboard.Telephone);
+    private readonly Entry _acil = Arayuz.Kutu("Acil durum iletişim", klavye: Keyboard.Telephone);
     private readonly Picker _daire = new Picker { Title = "Daire", TextColor = Tema.Yazi, TitleColor = Tema.YaziSoluk, BackgroundColor = Colors.Transparent, HeightRequest = 44 };
     private readonly Picker _hesap = new Picker { Title = "Giriş hesabı", TextColor = Tema.Yazi, TitleColor = Tema.YaziSoluk, BackgroundColor = Colors.Transparent, HeightRequest = 44 };
     private readonly VerticalStackLayout _liste = new VerticalStackLayout { Spacing = 8 };
@@ -18,6 +19,7 @@ public sealed class SakinSayfasi : TemelSayfa
         Kok.Add(Arayuz.Alan("Ad", _ad));
         Kok.Add(Arayuz.Alan("Soyad", _soyad));
         Kok.Add(Arayuz.Alan("Telefon", _telefon));
+        Kok.Add(Arayuz.Alan("Acil durum iletişim", _acil));
         Kok.Add(Arayuz.Alan("Daire", _daire));
         Kok.Add(Arayuz.Alan("Giriş hesabı (isteğe bağlı)", _hesap));
         Kok.Add(ekle);
@@ -38,7 +40,12 @@ public sealed class SakinSayfasi : TemelSayfa
             {
                 Arayuz.Yazi(s.Metin("Ad") + " " + s.Metin("Soyad"), kalin: true),
                 Arayuz.Yazi(s.Metin("Daire") + " · " + s.Metin("Durum"), soluk: true, boyut: 13),
-                Arayuz.Yazi(string.IsNullOrWhiteSpace(s.Metin("Telefon")) ? s.Metin("KullaniciAdi") : s.Metin("Telefon") + " · " + s.Metin("KullaniciAdi"), soluk: true, boyut: 12)
+                Arayuz.Yazi(
+                    (string.IsNullOrWhiteSpace(s.Metin("Telefon")) ? "" : s.Metin("Telefon") + " · ")
+                    + (string.IsNullOrWhiteSpace(s.Metin("AcilIletisim")) ? "" : "Acil: " + s.Metin("AcilIletisim") + " · ")
+                    + s.Metin("KullaniciAdi"),
+                    soluk: true,
+                    boyut: 12)
             }
         })).ToList(), "Henüz sakin yok.");
     }
@@ -47,14 +54,14 @@ public sealed class SakinSayfasi : TemelSayfa
     {
         int daireId = _daire.SelectedItem is ListeKalemi daire ? daire.Id : 0;
         int hesapId = _hesap.SelectedItem is ListeKalemi hesap ? hesap.Id : 0;
-        Sonuc sonuc = await Task.Run(() => Islemler.SakinEkle(_ad.Text, _soyad.Text, _telefon.Text, daireId, hesapId));
+        Sonuc sonuc = await Task.Run(() => Islemler.SakinEkle(_ad.Text, _soyad.Text, _telefon.Text, _acil.Text, daireId, hesapId));
         if (!sonuc.Tamam)
         {
             await Uyari(sonuc.Mesaj);
             return;
         }
 
-        _ad.Text = _soyad.Text = _telefon.Text = "";
+        _ad.Text = _soyad.Text = _telefon.Text = _acil.Text = "";
         await Bilgi(sonuc.Mesaj);
         await Yukle();
     }

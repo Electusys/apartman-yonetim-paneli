@@ -4,7 +4,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
 {
 
     /// <summary>
-    /// Yönetici ve muhasebeci: seçilen aidat borcuna ödeme kaydeder, kalan tutarı günceller.
+    /// Yönetici tüm dairelerin ödemesini kaydeder. Sakin yalnızca kendi dairesinin borcunu görür.
     /// </summary>
     public class FrmOdemeYonetimi : Form
     {
@@ -15,11 +15,19 @@ namespace Apartman_Yönetim_Paneli_V0._1
         private readonly DateTimePicker _dtpTarih;
         private readonly ComboBox _cmbYontem;
         private readonly int _kullaniciId;
+        private readonly bool _kendiBorclari;
 
-        public FrmOdemeYonetimi(int kullaniciId, string adSoyad)
+        public FrmOdemeYonetimi(int kullaniciId, string adSoyad, bool kendiBorclari = false)
         {
             _kullaniciId = kullaniciId;
-            Panel govde = FormIskeleti.Olustur(this, adSoyad, "Ödeme Yönetimi", "Blok ve daireyi seçip ödemeyi kaydedin.");
+            _kendiBorclari = kendiBorclari;
+            Panel govde = FormIskeleti.Olustur(
+                this,
+                adSoyad,
+                kendiBorclari ? "Ödeme Bildir" : "Ödeme Yönetimi",
+                kendiBorclari
+                    ? "Dairenizin borcunu seçip havale/EFT veya kart ile ödeme kaydı bırakın."
+                    : "Blok ve daireyi seçip ödemeyi kaydedin.");
 
             TableLayoutPanel tablo = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 4, ColumnCount = 1 };
             tablo.RowStyles.Add(new RowStyle(SizeType.Percent, 45F));
@@ -33,7 +41,9 @@ namespace Apartman_Yönetim_Paneli_V0._1
             _nudTutar = FormIskeleti.Para();
             _dtpTarih = FormIskeleti.Tarih();
             _cmbYontem = FormIskeleti.Combo();
-            _cmbYontem.Items.AddRange(new object[] { "Nakit", "Havale", "EFT", "Kredi Kartı" });
+            _cmbYontem.Items.AddRange(_kendiBorclari
+                ? new object[] { "Havale", "EFT", "Kredi Kartı" }
+                : new object[] { "Nakit", "Havale", "EFT", "Kredi Kartı" });
             _cmbYontem.SelectedIndex = 0;
             Button btnKaydet = FormIskeleti.Birincil("Ödemeyi Kaydet");
             btnKaydet.Click += BtnKaydet_Click;
@@ -82,26 +92,44 @@ namespace Apartman_Yönetim_Paneli_V0._1
         {
             try
             {
-                _dgvBorclar.DataSource = Veritabani.TabloGetir(
-                    @"SELECT CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+                string borcSql = @"SELECT " + Veritabani.DaireEtiketSql + @" AS Daire,
                              IFNULL(dnm.Donem, '—') AS Donem,
-                             b.AidatBorcID, IFNULL(b.Tutar, 0) AS Tutar,
-                             IFNULL(b.KalanTutar, 0) AS KalanTutar,
-                             IFNULL(b.Durum, 'Borç yok') AS Durum
+                             borc.AidatBorcID, IFNULL(borc.Tutar, 0) AS Tutar,
+                             IFNULL(borc.KalanTutar, 0) AS KalanTutar,
+                             IFNULL(borc.Durum, 'Borç yok') AS Durum
                       FROM Daireler d
-                      LEFT JOIN AidatBorclari b ON b.DaireID = d.DaireID
-                      LEFT JOIN AidatDonemleri dnm ON dnm.AidatDonemID = b.AidatDonemID
-                      ORDER BY d.Blok, d.DaireNo, dnm.Donem DESC");
+                      INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+                      LEFT JOIN AidatBorclari borc ON borc.DaireID = d.DaireID
+                      LEFT JOIN AidatDonemleri dnm ON dnm.AidatDonemID = borc.AidatDonemID";
+                if (_kendiBorclari)
+                {
+                    borcSql += @"
+                      WHERE d.DaireID IN (SELECT DaireID FROM Sakinler WHERE KullaniciID = @id AND Aktif = 1)";
+                }
+
+                borcSql += " ORDER BY bl.BlokAdi, d.DaireNo, dnm.Donem DESC";
+                _dgvBorclar.DataSource = _kendiBorclari
+                    ? Veritabani.TabloGetir(borcSql, ("@id", _kullaniciId))
+                    : Veritabani.TabloGetir(borcSql);
                 UiTema.KolonBasliklari(_dgvBorclar, ("AidatBorcID", "Borç no"), ("KalanTutar", "Kalan"));
 
-                _dgvOdemeler.DataSource = Veritabani.TabloGetir(
-                    @"SELECT o.OdemeID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire, dnm.Donem,
+                string odemeSql = @"SELECT o.OdemeID, " + Veritabani.DaireEtiketSql + @" AS Daire, dnm.Donem,
                              o.Tutar, o.OdemeTarihi, o.OdemeYontemi
                       FROM Odemeler o
-                      INNER JOIN AidatBorclari b ON b.AidatBorcID = o.AidatBorcID
-                      INNER JOIN Daireler d ON d.DaireID = b.DaireID
-                      INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = b.AidatDonemID
-                      ORDER BY o.OdemeID DESC");
+                      INNER JOIN AidatBorclari borc ON borc.AidatBorcID = o.AidatBorcID
+                      INNER JOIN Daireler d ON d.DaireID = borc.DaireID
+                      INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+                      INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = borc.AidatDonemID";
+                if (_kendiBorclari)
+                {
+                    odemeSql += @"
+                      WHERE d.DaireID IN (SELECT DaireID FROM Sakinler WHERE KullaniciID = @id AND Aktif = 1)";
+                }
+
+                odemeSql += " ORDER BY o.OdemeID DESC";
+                _dgvOdemeler.DataSource = _kendiBorclari
+                    ? Veritabani.TabloGetir(odemeSql, ("@id", _kullaniciId))
+                    : Veritabani.TabloGetir(odemeSql);
                 UiTema.KolonBasliklari(_dgvOdemeler,
                     ("OdemeID", "ID"),
                     ("OdemeTarihi", "Tarih"),

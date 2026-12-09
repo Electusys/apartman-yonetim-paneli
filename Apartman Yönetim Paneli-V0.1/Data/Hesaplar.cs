@@ -71,9 +71,8 @@ namespace Apartman_Yönetim_Paneli_V0._1
             return Veritabani.TabloGetir(
                 @"SELECT KullaniciID, Ad, Soyad, KullaniciAdi, RolAdi
                   FROM Kullanicilar
-                  WHERE RolAdi IN (@muhasebeci, @teknisyen, @guvenlik)
+                  WHERE RolAdi IN (@teknisyen, @guvenlik)
                   ORDER BY RolAdi, KullaniciID DESC",
-                ("@muhasebeci", Veritabani.RolMuhasebeci),
                 ("@teknisyen", Veritabani.RolTeknisyen),
                 ("@guvenlik", Veritabani.RolGuvenlik));
         }

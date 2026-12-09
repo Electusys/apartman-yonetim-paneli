@@ -56,7 +56,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             UiTema.SolSeritKur(
                 pnlSol,
                 "Admin Paneli",
-                "Yönetici rolünü yalnızca Admin atar. Muhasebeci ve teknisyen ataması yönetici panelinden yapılır.",
+                "Yönetici rolünü yalnızca Admin atar. Teknisyen ve güvenlik ataması yönetici panelinden yapılır.",
                 kullanici,
                 cikis);
 

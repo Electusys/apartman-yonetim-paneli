@@ -39,12 +39,13 @@ public static class GuvenlikVeri
     {
         return Veritabani.Satirlar(
             @"SELECT z.ZiyaretID, z.Tur, z.AdSoyad,
-                     CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+                     " + Veritabani.DaireEtiketSql + " AS Daire,
                      IFNULL(z.Plaka, '') AS Plaka,
                      DATE_FORMAT(z.GirisZamani, '%d.%m.%Y %H:%i') AS Giris,
                      IFNULL(DATE_FORMAT(z.CikisZamani, '%d.%m.%Y %H:%i'), '') AS Cikis
               FROM ZiyaretKayitlari z
               INNER JOIN Daireler d ON d.DaireID = z.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
               ORDER BY z.ZiyaretID DESC");
     }
 
@@ -90,10 +91,11 @@ public static class GuvenlikVeri
     public static List<Satir> Kargolar()
     {
         return Veritabani.Satirlar(
-            @"SELECT k.KargoID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+            @"SELECT k.KargoID, " + Veritabani.DaireEtiketSql + " AS Daire,
                      k.KargoBilgisi, DATE_FORMAT(k.TeslimAlmaZamani, '%d.%m.%Y %H:%i') AS Teslim
               FROM Kargolar k
               INNER JOIN Daireler d ON d.DaireID = k.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
               ORDER BY k.KargoID DESC");
     }
 
@@ -148,10 +150,18 @@ public static class GuvenlikVeri
     public static List<Satir> Rehber(string aranan)
     {
         return Veritabani.Satirlar(
-            @"SELECT Ad, Soyad, Daire, IFNULL(AcilIletisim, '') AS AcilIletisim
-              FROM vw_GuvenlikSakinRehberi
-              WHERE @ara = '' OR Ad LIKE @like OR Soyad LIKE @like OR Daire LIKE @like OR AcilIletisim LIKE @like
-              ORDER BY Daire, Ad, Soyad",
+            @"SELECT s.Ad, s.Soyad, " + Veritabani.DaireEtiketSql + @" AS Daire,
+                     COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon, '') AS AcilIletisim
+              FROM Sakinler s
+              INNER JOIN Daireler d ON d.DaireID = s.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+              WHERE s.Aktif = 1
+                AND (@ara = ''
+                 OR s.Ad LIKE @like OR s.Soyad LIKE @like
+                 OR CONCAT(s.Ad, ' ', s.Soyad) LIKE @like
+                 OR " + Veritabani.DaireEtiketSql + @" LIKE @like
+                 OR COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon, '') LIKE @like)
+              ORDER BY bl.BlokAdi, d.DaireNo, s.Ad, s.Soyad",
             ("@ara", aranan),
             ("@like", "%" + aranan + "%"));
     }
@@ -162,11 +172,12 @@ public static class GuvenlikVeri
             "SELECT Daire, IFNULL(Sakinler, '') AS Sakinler FROM vw_GuvenlikPlaka WHERE Plaka = @plaka",
             ("@plaka", plaka));
         List<Satir> izin = Veritabani.Satirlar(
-            @"SELECT CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+            @"SELECT " + Veritabani.DaireEtiketSql + " AS Daire,
                      DATE_FORMAT(p.BaslangicZamani, '%d.%m.%Y %H:%i') AS Baslangic,
                      DATE_FORMAT(p.BitisZamani, '%d.%m.%Y %H:%i') AS Bitis
               FROM GeciciParkIzinleri p
               INNER JOIN Daireler d ON d.DaireID = p.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
               WHERE p.Plaka = @plaka AND p.BaslangicZamani <= NOW() AND p.BitisZamani >= NOW()
               ORDER BY p.BitisZamani DESC LIMIT 1",
             ("@plaka", plaka));
@@ -187,11 +198,12 @@ public static class GuvenlikVeri
     {
         return Veritabani.Satirlar(
             @"SELECT p.Plaka, p.ZiyaretciAdSoyad,
-                     CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+                     " + Veritabani.DaireEtiketSql + " AS Daire,
                      DATE_FORMAT(p.BaslangicZamani, '%d.%m.%Y %H:%i') AS Baslangic,
                      DATE_FORMAT(p.BitisZamani, '%d.%m.%Y %H:%i') AS Bitis
               FROM GeciciParkIzinleri p
               INNER JOIN Daireler d ON d.DaireID = p.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
               ORDER BY p.IzinID DESC");
     }
 
@@ -278,10 +290,11 @@ public static class GuvenlikVeri
     {
         return Veritabani.Satirlar(
             @"SELECT b.Konu, IFNULL(b.SakinAdSoyad, '') AS Sakin,
-                     IFNULL(CONCAT(d.Blok, ' / ', d.DaireNo), '') AS Daire,
+                     IFNULL(" + Veritabani.DaireEtiketSql + @", '') AS Daire,
                      DATE_FORMAT(b.OlusturmaTarihi, '%d.%m.%Y %H:%i') AS Zaman
               FROM YonetimBiletleri b
               LEFT JOIN Daireler d ON d.DaireID = b.DaireID
+              LEFT JOIN Bloklar bl ON bl.BlokID = d.BlokID
               WHERE b.OlusturanKullaniciID = @id
               ORDER BY b.BiletID DESC",
             ("@id", kullaniciId));
@@ -291,12 +304,13 @@ public static class GuvenlikVeri
     {
         return Veritabani.Satirlar(
             @"SELECT b.Konu, b.Aciklama, IFNULL(b.SakinAdSoyad, '') AS Sakin,
-                     IFNULL(CONCAT(d.Blok, ' / ', d.DaireNo), '') AS Daire,
+                     IFNULL(" + Veritabani.DaireEtiketSql + @", '') AS Daire,
                      CONCAT(k.Ad, ' ', k.Soyad) AS Olusturan,
                      DATE_FORMAT(b.OlusturmaTarihi, '%d.%m.%Y %H:%i') AS Zaman
               FROM YonetimBiletleri b
               INNER JOIN Kullanicilar k ON k.KullaniciID = b.OlusturanKullaniciID
               LEFT JOIN Daireler d ON d.DaireID = b.DaireID
+              LEFT JOIN Bloklar bl ON bl.BlokID = d.BlokID
               ORDER BY b.BiletID DESC");
     }
 
@@ -322,9 +336,10 @@ public static class GuvenlikVeri
     public static List<Satir> Araclar()
     {
         return Veritabani.Satirlar(
-            @"SELECT a.AracID, a.Plaka, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire
+            @"SELECT a.AracID, a.Plaka, " + Veritabani.DaireEtiketSql + " AS Daire
               FROM KayitliAraclar a
               INNER JOIN Daireler d ON d.DaireID = a.DaireID
+              INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
               ORDER BY a.Plaka");
     }
 

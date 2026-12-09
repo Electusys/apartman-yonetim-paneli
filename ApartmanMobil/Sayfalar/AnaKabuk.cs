@@ -97,13 +97,6 @@ public sealed class AnaKabuk : Shell
             Menu("Yönetim Biletleri", () => new BiletListesiSayfasi());
             Menu("Güvenlik Kayıtları", () => new GunlukSayfasi());
         }
-        else if (oturum.MuhasebeciMi)
-        {
-            Menu("Panel", () => new PanelSayfasi(oturum));
-            Menu("Ödemeler", () => new OdemeSayfasi(oturum));
-            Menu("Giderler", () => new GiderSayfasi(oturum));
-            Menu("Duyurular", () => new DuyuruSayfasi(oturum));
-        }
         else if (oturum.TeknisyenMi)
         {
             Menu("Panel", () => new PanelSayfasi(oturum));
@@ -126,6 +119,7 @@ public sealed class AnaKabuk : Shell
             Menu("Panel", () => new PanelSayfasi(oturum));
             Menu("Duyurular", () => new DuyuruSayfasi(oturum));
             Menu("Aidatlarım", () => new AidatlarimSayfasi(oturum));
+            Menu("Ödeme Bildir", () => new OdemeSayfasi(oturum, kendiBorclari: true));
             Menu("Arıza Bildir", () => new ArizaSayfasi(oturum));
         }
 

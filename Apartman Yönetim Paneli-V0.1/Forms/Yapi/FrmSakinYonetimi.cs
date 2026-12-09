@@ -10,6 +10,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
         private readonly TextBox _txtAd;
         private readonly TextBox _txtSoyad;
         private readonly TextBox _txtTelefon;
+        private readonly TextBox _txtAcil;
         private readonly ComboBox _cmbDaire;
         private readonly ComboBox _cmbKullanici;
         private readonly DataGridView _dgv;
@@ -25,6 +26,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             _txtAd = FormIskeleti.Metin();
             _txtSoyad = FormIskeleti.Metin();
             _txtTelefon = FormIskeleti.Metin();
+            _txtAcil = FormIskeleti.Metin();
             _cmbDaire = FormIskeleti.Combo();
             _cmbKullanici = FormIskeleti.Combo();
             Button btnEkle = FormIskeleti.Birincil("Yeni Sakin Ekle");
@@ -36,6 +38,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             Ekle(form, "Ad", _txtAd);
             Ekle(form, "Soyad", _txtSoyad);
             Ekle(form, "Telefon", _txtTelefon);
+            Ekle(form, "Acil durum iletişim", _txtAcil);
             Ekle(form, "Daire", _cmbDaire);
             Ekle(form, "Giriş hesabı (isteğe bağlı)", _cmbKullanici);
             Ekle(form, "", btnEkle);
@@ -61,16 +64,19 @@ namespace Apartman_Yönetim_Paneli_V0._1
             {
                 _dgv.DataSource = Veritabani.TabloGetir(
                     @"SELECT s.SakinID, s.Ad, s.Soyad, s.Telefon,
-                             CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+                             COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon, '') AS AcilIletisim,
+                             " + Veritabani.DaireEtiketSql + @" AS Daire,
                              k.KullaniciAdi, s.Aktif, s.KayitTarihi
                       FROM Sakinler s
                       INNER JOIN Daireler d ON d.DaireID = s.DaireID
+                      INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
                       LEFT JOIN Kullanicilar k ON k.KullaniciID = s.KullaniciID
                       ORDER BY s.SakinID DESC");
                 UiTema.KolonBasliklari(_dgv,
                     ("SakinID", "ID"),
                     ("KullaniciAdi", "Kullanıcı adı"),
-                    ("KayitTarihi", "Kayıt"));
+                    ("KayitTarihi", "Kayıt"),
+                    ("AcilIletisim", "Acil iletişim"));
 
                 _cmbDaire.Items.Clear();
                 foreach (ListeKalemi kalem in Veritabani.DaireListesi())
@@ -128,17 +134,17 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 }
 
                 Veritabani.Calistir(
-                    @"INSERT INTO Sakinler (DaireID, KullaniciID, Ad, Soyad, Telefon, Aktif)
-                      VALUES (@daire, @kullanici, @ad, @soyad, @telefon, 1)",
+                    @"INSERT INTO Sakinler (DaireID, KullaniciID, Ad, Soyad, Telefon, AcilIletisim, Aktif)
+                      VALUES (@daire, @kullanici, @ad, @soyad, @telefon, @acil, 1)",
                     ("@daire", daire.Id),
                     ("@kullanici", kullaniciId == 0 ? null : kullaniciId),
                     ("@ad", _txtAd.Text.Trim()),
                     ("@soyad", _txtSoyad.Text.Trim()),
-                    ("@telefon", string.IsNullOrWhiteSpace(_txtTelefon.Text) ? null : _txtTelefon.Text.Trim()));
+                    ("@telefon", string.IsNullOrWhiteSpace(_txtTelefon.Text) ? null : _txtTelefon.Text.Trim()),
+                    ("@acil", string.IsNullOrWhiteSpace(_txtAcil.Text) ? null : _txtAcil.Text.Trim()));
 
                 if (kullaniciId > 0)
                 {
-                    Veritabani.Calistir("UPDATE Daireler SET KullaniciID = @k WHERE DaireID = @d", ("@k", kullaniciId), ("@d", daire.Id));
                     Veritabani.Calistir("UPDATE Kullanicilar SET Telefon = COALESCE(Telefon, @t) WHERE KullaniciID = @k",
                         ("@t", _txtTelefon.Text.Trim()), ("@k", kullaniciId));
                 }
@@ -146,6 +152,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 _txtAd.Clear();
                 _txtSoyad.Clear();
                 _txtTelefon.Clear();
+                _txtAcil.Clear();
                 FormIskeleti.Bilgi("Sakin kaydı oluşturuldu.");
                 Yukle();
             }

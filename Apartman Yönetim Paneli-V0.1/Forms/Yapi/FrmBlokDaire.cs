@@ -3,7 +3,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
 
     /// <summary>
     /// Yönetici: blok ekler, ardından bloğa daire bağlar.
-    /// Daireler tablosunda Blok metin olarak tutulur (mevcut şema).
+    /// Daire BlokID ile Bloklar tablosuna bağlanır.
     /// </summary>
     public class FrmBlokDaire : Form
     {
@@ -97,8 +97,11 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 UiTema.KolonBasliklari(_dgvBloklar, ("BlokID", "ID"), ("BlokAdi", "Blok"), ("KatSayisi", "Kat sayısı"), ("Aciklama", "Açıklama"), ("OlusturmaTarihi", "Kayıt"));
 
                 _dgvDaireler.DataSource = Veritabani.TabloGetir(
-                    "SELECT DaireID, Blok, DaireNo, Kat, KullaniciID FROM Daireler ORDER BY Blok, DaireNo");
-                UiTema.KolonBasliklari(_dgvDaireler, ("DaireID", "ID"), ("DaireNo", "Daire no"), ("KullaniciID", "Kullanıcı"));
+                    @"SELECT d.DaireID, bl.BlokAdi AS Blok, d.DaireNo, d.Kat
+                      FROM Daireler d
+                      INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+                      ORDER BY bl.BlokAdi, d.DaireNo");
+                UiTema.KolonBasliklari(_dgvDaireler, ("DaireID", "ID"), ("DaireNo", "Daire no"));
 
                 string? secili = _cmbBlok.SelectedItem?.ToString();
                 _cmbBlok.Items.Clear();
@@ -167,15 +170,22 @@ namespace Apartman_Yönetim_Paneli_V0._1
 
             try
             {
-                if (Veritabani.Sayi("SELECT COUNT(*) FROM Daireler WHERE Blok = @blok AND DaireNo = @no", ("@blok", blok), ("@no", daireNo)) > 0)
+                int blokId = Veritabani.Sayi("SELECT BlokID FROM Bloklar WHERE BlokAdi = @ad LIMIT 1", ("@ad", blok));
+                if (blokId == 0)
+                {
+                    FormIskeleti.Uyari("Seçilen blok bulunamadı.");
+                    return;
+                }
+
+                if (Veritabani.Sayi("SELECT COUNT(*) FROM Daireler WHERE BlokID = @blok AND DaireNo = @no", ("@blok", blokId), ("@no", daireNo)) > 0)
                 {
                     FormIskeleti.Uyari("Aynı blokta bu daire numarası zaten var. Mükerrer kayıt engellendi.");
                     return;
                 }
 
                 Veritabani.Calistir(
-                    "INSERT INTO Daireler (Blok, DaireNo, Kat) VALUES (@blok, @no, @kat)",
-                    ("@blok", blok),
+                    "INSERT INTO Daireler (BlokID, DaireNo, Kat) VALUES (@blok, @no, @kat)",
+                    ("@blok", blokId),
                     ("@no", daireNo),
                     ("@kat", (int)_nudKat.Value));
                 _txtDaireNo.Clear();

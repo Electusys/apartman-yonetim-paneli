@@ -85,10 +85,11 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 GuvenlikOrtak.DaireCombo(_cmbDaire, false);
                 _dgv.DataSource = Veritabani.TabloGetir(
                     @"SELECT z.ZiyaretID, z.Tur, z.AdSoyad,
-                             CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+                             " + Veritabani.DaireEtiketSql + @" AS Daire,
                              z.Plaka, z.GirisZamani, z.CikisZamani
                       FROM ZiyaretKayitlari z
                       INNER JOIN Daireler d ON d.DaireID = z.DaireID
+                      INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
                       ORDER BY z.ZiyaretID DESC");
                 UiTema.KolonBasliklari(_dgv,
                     ("ZiyaretID", "ID"),

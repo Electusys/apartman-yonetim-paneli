@@ -22,12 +22,13 @@ namespace Apartman_Yönetim_Paneli_V0._1
             {
                 dgv.DataSource = Veritabani.TabloGetir(
                     @"SELECT b.BiletID, b.Konu, b.Aciklama, b.SakinAdSoyad,
-                             CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+                             " + Veritabani.DaireEtiketSql + @" AS Daire,
                              CONCAT(k.Ad, ' ', k.Soyad) AS Olusturan,
                              k.KullaniciAdi, b.OlusturmaTarihi
                       FROM YonetimBiletleri b
                       INNER JOIN Kullanicilar k ON k.KullaniciID = b.OlusturanKullaniciID
                       LEFT JOIN Daireler d ON d.DaireID = b.DaireID
+                      LEFT JOIN Bloklar bl ON bl.BlokID = d.BlokID
                       ORDER BY b.BiletID DESC");
                 UiTema.KolonBasliklari(dgv,
                     ("BiletID", "ID"),
