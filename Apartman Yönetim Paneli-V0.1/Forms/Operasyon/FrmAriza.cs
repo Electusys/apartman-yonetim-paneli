@@ -114,11 +114,12 @@ namespace Apartman_Yönetim_Paneli_V0._1
             try
             {
                 // Sakin, yönetici ve teknisyen tüm arızaları görür; sakin yalnızca bildirim ekler.
-                string sql = @"SELECT a.ArizaID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+                string sql = @"SELECT a.ArizaID, " + Veritabani.DaireEtiketSql + @" AS Daire,
                                       CONCAT(k.Ad, ' ', k.Soyad) AS Bildiren, a.Alan, a.Kategori, a.Aciklama,
                                       a.Oncelik, a.Durum, a.CozumNotu, a.OlusturmaTarihi
                                FROM ArizaBildirimleri a
                                INNER JOIN Daireler d ON d.DaireID = a.DaireID
+                               INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
                                INNER JOIN Kullanicilar k ON k.KullaniciID = a.BildirenKullaniciID
                                ORDER BY a.ArizaID DESC";
                 _dgv.DataSource = Veritabani.TabloGetir(sql);

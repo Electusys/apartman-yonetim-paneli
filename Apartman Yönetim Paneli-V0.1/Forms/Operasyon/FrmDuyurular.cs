@@ -19,7 +19,8 @@ namespace Apartman_Yönetim_Paneli_V0._1
         public FrmDuyurular(int kullaniciId, string adSoyad, string rolAdi)
         {
             _kullaniciId = kullaniciId;
-            _yonetici = string.Equals(rolAdi, Veritabani.RolYonetici, StringComparison.OrdinalIgnoreCase);
+            _yonetici = string.Equals(rolAdi, Veritabani.RolYonetici, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(rolAdi, Veritabani.RolAdmin, StringComparison.OrdinalIgnoreCase);
             string aciklama = _yonetici
                 ? "Duyuru yayımlayın. Tüm roller görüntüler ve altına yorum yazabilir."
                 : "Yayımlanmış duyuruları okuyun ve altına yorum yazın.";

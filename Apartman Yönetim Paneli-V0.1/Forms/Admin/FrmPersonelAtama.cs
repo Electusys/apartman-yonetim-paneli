@@ -42,14 +42,16 @@ namespace Apartman_Yönetim_Paneli_V0._1
             UiTema.SolSeritKur(
                 pnlSol,
                 "Personel Atama",
-                "Yalnızca teknisyen hesabı oluşturabilirsiniz. Aidat, ödeme ve gider işlemleri yönetici panelindedir.",
+                "Teknisyen veya güvenlik hesabı oluşturabilirsiniz.",
                 kullanici,
                 btnGeri);
 
             cmbRol.Items.Clear();
             cmbRol.Items.Add(Veritabani.RolTeknisyen);
+            cmbRol.Items.Add(Veritabani.RolGuvenlik);
             cmbRol.SelectedIndex = 0;
-            cmbRol.Enabled = false;
+            lblBaslik.Text = "Personel Oluştur";
+            lblAltBaslik.Text = "Rol olarak teknisyen veya güvenlik seçilebilir.";
 
             UiTema.Tablo(dgvPersonel);
             PersonelleriYukle();
@@ -62,6 +64,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
 
         private void btnPersonelOlustur_Click(object? sender, EventArgs e)
         {
+            string rolAdi = cmbRol.SelectedItem?.ToString() ?? string.Empty;
             try
             {
                 IslemSonucu sonuc = KullaniciServisi.Olustur(
@@ -70,9 +73,10 @@ namespace Apartman_Yönetim_Paneli_V0._1
                     txtKullaniciAdi.Text,
                     txtSifre.Text,
                     txtSifreTekrar.Text,
+                    rolAdi,
+                    "Yönetici yalnızca teknisyen veya güvenlik atayabilir.",
                     Veritabani.RolTeknisyen,
-                    "Yönetici yalnızca teknisyen atayabilir.",
-                    Veritabani.RolTeknisyen);
+                    Veritabani.RolGuvenlik);
 
                 if (!sonuc.Basarili)
                 {
@@ -80,7 +84,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
                     return;
                 }
 
-                FormIskeleti.Bilgi($"{Veritabani.RolTeknisyen} hesabı oluşturuldu.");
+                FormIskeleti.Bilgi($"{rolAdi} hesabı oluşturuldu.");
                 txtAd.Clear();
                 txtSoyad.Clear();
                 txtKullaniciAdi.Clear();
@@ -99,7 +103,9 @@ namespace Apartman_Yönetim_Paneli_V0._1
         {
             try
             {
-                dgvPersonel.DataSource = KullaniciServisi.RolleListele(Veritabani.RolTeknisyen);
+                dgvPersonel.DataSource = KullaniciServisi.RolleListele(
+                    Veritabani.RolTeknisyen,
+                    Veritabani.RolGuvenlik);
                 KullaniciServisi.KullaniciGridBasliklari(dgvPersonel);
             }
             catch (Exception ex)

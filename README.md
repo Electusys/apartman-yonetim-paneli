@@ -17,8 +17,9 @@ Blok–daire, sakin, aidat, ödeme, gider, duyuru ve arıza süreçlerini roller
 | --- | --- |
 | Giriş / Kayıt | Rol bazlı oturum; sakin kaydı herkese açık |
 | Admin paneli | Apartman yöneticisi hesabı oluşturma |
-| Yönetici paneli | Blok, daire, sakin, aidat, ödeme, gider, duyuru, arıza, personel |
+| Yönetici paneli | Blok, daire, sakin, aidat, ödeme, gider, duyuru, arıza, personel, kayıtlı araç, bilet ve güvenlik kayıtları |
 | Teknisyen | Arıza / bakım takibi |
+| Güvenlik | Ziyaret, kargo, salt okunur sakin rehberi, plaka ve geçici park, olay raporu, acil durum kaydı, yönetim bileti |
 | Sakin | Duyurular, aidat bilgisi, arıza bildirimi |
 | Dashboard | Analiz kartları + son duyuru / görev listesi |
 
@@ -28,27 +29,28 @@ Arayüz: koyu antrasit arka plan, fıstık yeşili vurgu (`#c5e11d`), sol dikey 
 
 ## Hızlı başlangıç (Release indirme)
 
-1. [Releases](https://github.com/Electusys/apartman-yonetim-paneli/releases) sayfasından son sürümün ZIP dosyasını indirin.
+1. [Releases](https://github.com/Electusys/apartman-yonetim-paneli/releases) sayfasından son sürümü indirin. Aynı sürümde iki dosya vardır: masaüstü ZIP’i ve Android APK.
 2. ZIP’i bir klasöre çıkarın.
 3. Bilgisayarınızda **MySQL** çalışıyor olsun.
-4. `sql/00_kurulum.sql` dosyasını MySQL’de çalıştırın, ardından `sql/ApartmanYonetimDB_senaryo_tablolari.sql` dosyasını çalıştırın.
-5. Aynı klasördeki `Apartman Yönetim Paneli-V0.1.dll.config` (veya `App.config` çıktısı) içinde MySQL şifrenizi güncelleyin:
+4. MySQL’de sırayla `sql/00_kurulum.sql`, `sql/ApartmanYonetimDB_senaryo_tablolari.sql` ve `sql/02_guvenlik.sql` dosyalarını çalıştırın. Sınırlı veritabanı kullanıcısı için `sql/03_uygulama_kullanicisi.sql` içinde parolayı kendiniz yazıp çalıştırın. Demo verisi için isteğe bağlı `sql/01_demo_kullanici_ve_ariza.sql` vardır.
+5. Aynı klasördeki `Apartman Yönetim Paneli-V0.1.dll.config` içinde `apartman_panel` parolasını yazın:
 
 ```xml
 <add name="ApartmanDb"
-     connectionString="Server=127.0.0.1;Port=3306;Database=ApartmanYonetimDB;Uid=root;Pwd=SIFRENIZ;" />
+     connectionString="Server=127.0.0.1;Port=3306;Database=ApartmanYonetimDB;Uid=apartman_panel;Pwd=SIFRENIZ;" />
 ```
 
 6. `Apartman Yönetim Paneli-V0.1.exe` dosyasını çalıştırın.
+7. Telefonda APK’yı kurun. Telefon ile bilgisayar aynı Wi-Fi ağında olsun. Bağlantı ekranında sunucu adresine bilgisayarın IP’sini, kullanıcıya `apartman_panel`, parolaya aynı veritabanı parolasını yazın. Giriş şifresi bundan ayrıdır.
 
-### Varsayılan Admin hesabı
+### Varsayılan hesaplar
 
-| Alan | Değer |
-| --- | --- |
-| Kullanıcı adı | `admin` |
-| Şifre | `1234` |
+| Rol | Kullanıcı adı | Şifre |
+| --- | --- | --- |
+| Admin | `admin` | `1234` |
+| Güvenlik | `güvenlik` | `1234` |
 
-Bu değerler `App.config` / yayınlanan `.dll.config` dosyasından değiştirilebilir. Uygulama açılırken Admin hesabı yoksa otomatik oluşturulur.
+Admin şifresi `App.config` / yayınlanan `.dll.config` dosyasından değiştirilebilir. Uygulama açılırken Admin ve güvenlik hesapları yoksa otomatik oluşturulur. Polis ve İtfaiye düğmeleri arama yapmaz; yalnızca kayıt açar.
 
 > **Not:** `win-x64` release paketi **self-contained**dir; ayrı .NET kurulumu gerekmez. MySQL yine gereklidir.
 
@@ -72,7 +74,8 @@ cd apartman-yonetim-paneli
 1. MySQL’de sırayla çalıştırın:
    - `sql/00_kurulum.sql`
    - `sql/ApartmanYonetimDB_senaryo_tablolari.sql`
-2. `Apartman Yönetim Paneli-V0.1/App.config` içinde `Pwd=` değerini kendi MySQL şifrenizle doldurun.
+   - `sql/02_guvenlik.sql`
+2. `Apartman Yönetim Paneli-V0.1/App.config` içinde `Pwd=` değerini `apartman_panel` parolanızla doldurun. Kök hesap kullanılmaz.
 3. Derleyip çalıştırın:
 
 ```bash
@@ -90,11 +93,13 @@ Visual Studio / VS Code ile `.slnx` veya `.csproj` dosyasını da açabilirsiniz
 Admin
  └── Apartman Yöneticisi
       ├── Teknisyen
+      ├── Güvenlik
       └── Apartman Sakini (kayıt formu ile de açılabilir)
 ```
 
 - **Admin** → yönetici hesabı açar  
-- **Apartman Yöneticisi** → aidat / ödeme / gider dahil tüm operasyonu yönetir; teknisyen atar  
+- **Apartman Yöneticisi** → aidat / ödeme / gider dahil tüm operasyonu yönetir; teknisyen ve güvenlik atar  
+- **Güvenlik** → ziyaret, kargo, plaka ve olay kaydı tutar; aidat ve kimlik bilgisi görmez  
 - **Sakin** → kendi aidat ve arıza ekranlarını kullanır  
 
 ---
@@ -116,10 +121,14 @@ apartman-yonetim-paneli/
 │       ├── Shell/FrmAnaPanel.cs   # Rol paneli (ana kabuk)
 │       ├── Yapi/                  # Blok-daire, sakin
 │       ├── Finans/                # Aidat, ödeme, gider
-│       └── Operasyon/             # Duyuru, arıza
+│       ├── Operasyon/             # Duyuru, arıza
+│       └── Guvenlik/              # Ziyaret, kargo, plaka, olay, bilet
+├── ApartmanMobil/                 # Android (MAUI) istemcisi
 ├── sql/
 │   ├── 00_kurulum.sql
 │   ├── 01_demo_kullanici_ve_ariza.sql
+│   ├── 02_guvenlik.sql
+│   ├── 03_uygulama_kullanicisi.sql
 │   └── ApartmanYonetimDB_senaryo_tablolari.sql
 └── README.md
 ```
@@ -130,7 +139,7 @@ Her ekran kendi dosyasındadır (`Frm…cs`). Klasör adı modülü gösterir.
 
 ## Güvenlik notu
 
-Bu sürüm eğitim / demo amaçlıdır. Şifreler düz metin tutulur; üretim ortamı için hash’leme, yetki denetimi ve yapılandırma ayrımı eklenmelidir. Bağlantı bilgilerini kaynak koda gömmeyin; `App.config` üzerinden yönetin.
+Bu sürüm eğitim / demo amaçlıdır. Hesap şifreleri PBKDF2 özeti olarak tutulur. Veritabanı kullanıcısı `apartman_panel` olmalı; parola `App.config` ve telefonun bağlantı ekranında durur, kaynak dosyaya yazılmaz.
 
 ---
 

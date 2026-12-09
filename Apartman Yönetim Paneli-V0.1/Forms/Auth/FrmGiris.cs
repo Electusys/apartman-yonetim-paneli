@@ -6,7 +6,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
     /// </summary>
     public partial class FrmGiris : Form
     {
-        public OturumBilgisi? Oturum { get; private set; }
+        internal OturumBilgisi? Oturum { get; private set; }
 
         public FrmGiris()
         {
@@ -30,6 +30,20 @@ namespace Apartman_Yönetim_Paneli_V0._1
             UiTema.IkincilButon(btnKayitOl);
 
             Text = "Giriş Yap · v3";
+            Button btnKvkk = new Button
+            {
+                Text = "KVKK Aydınlatma Metni",
+                Dock = DockStyle.Top,
+                Height = 40
+            };
+            UiTema.IkincilButon(btnKvkk);
+            btnKvkk.Click += (_, _) =>
+            {
+                using FrmKvkk kvkk = new FrmKvkk();
+                kvkk.ShowDialog(this);
+            };
+            tableForm.Controls.Add(btnKvkk, 0, 9);
+
             UiTema.SolSeritKur(
                 pnlSol,
                 "Yönetim Paneli",
@@ -54,6 +68,19 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 {
                     FormIskeleti.Uyari(sonuc.Mesaj);
                     return;
+                }
+
+                if (string.Equals(sonuc.Deger.RolAdi, Veritabani.RolGuvenlik, StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        GuvenlikOrtak.Yaz(sonuc.Deger.KullaniciId, "Oturum açıldı", "Güvenlik oturumu açıldı.");
+                    }
+                    catch (Exception logEx)
+                    {
+                        FormIskeleti.Uyari(
+                            "Oturum açıldı ancak işlem günlüğüne yazılamadı. Güvenlik tablolarını kurun.\n" + logEx.Message);
+                    }
                 }
 
                 Oturum = sonuc.Deger;

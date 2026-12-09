@@ -6,9 +6,15 @@ namespace Apartman_Yönetim_Paneli_V0._1
     internal static class Program
     {
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             ApplicationConfiguration.Initialize();
+            if (args.Contains("--hazirla"))
+            {
+                Veritabani.AdminHesabiniHazirla();
+                return;
+            }
+
             Application.Run(new OturumBaglami());
         }
     }

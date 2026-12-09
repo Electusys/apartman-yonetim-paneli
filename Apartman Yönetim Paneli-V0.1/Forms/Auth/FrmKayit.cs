@@ -5,6 +5,8 @@ namespace Apartman_Yönetim_Paneli_V0._1
     /// </summary>
     public partial class FrmKayit : Form
     {
+        private CheckBox? _kvkkOnay;
+
         public FrmKayit()
         {
             InitializeComponent();
@@ -36,10 +38,40 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 pnlSol,
                 "Kayıt Ol",
                 "Bu ekrandan yalnızca apartman sakini hesabı oluşturulur. Yönetici hesapları Admin panelinden açılır.");
+
+            _kvkkOnay = new CheckBox
+            {
+                Text = "KVKK aydınlatma metnini okudum.",
+                AutoSize = true,
+                ForeColor = UiTema.Yazi,
+                Location = new Point(0, 4)
+            };
+            Button btnKvkk = new Button
+            {
+                Text = "Metni oku",
+                Location = new Point(0, 32),
+                Size = new Size(150, 36)
+            };
+            UiTema.IkincilButon(btnKvkk);
+            btnKvkk.Click += (_, _) =>
+            {
+                using FrmKvkk kvkk = new FrmKvkk();
+                kvkk.ShowDialog(this);
+            };
+            Panel kvkkAlani = new Panel { Dock = DockStyle.Fill };
+            kvkkAlani.Controls.Add(btnKvkk);
+            kvkkAlani.Controls.Add(_kvkkOnay);
+            tableForm.Controls.Add(kvkkAlani, 0, 9);
         }
 
         private void btnKayitOl_Click(object? sender, EventArgs e)
         {
+            if (_kvkkOnay is not { Checked: true })
+            {
+                FormIskeleti.Uyari("Kayıt için KVKK aydınlatma metnini okuyup onay kutusunu işaretleyin.");
+                return;
+            }
+
             try
             {
                 IslemSonucu sonuc = KullaniciServisi.Olustur(

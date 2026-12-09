@@ -10,13 +10,19 @@ namespace Apartman_Yönetim_Paneli_V0._1
     /// </summary>
     internal static class Veritabani
     {
-        // Yerel demo varsayılanı. Gerçek şifreyi App.config içinden değiştirin.
-        private const string VarsayilanBaglanti =
-            "Server=127.0.0.1;Port=3306;Database=ApartmanYonetimDB;Uid=root;Pwd=;";
+        public static string ConnectionString
+        {
+            get
+            {
+                string? deger = ConfigurationManager.ConnectionStrings["ApartmanDb"]?.ConnectionString;
+                if (string.IsNullOrWhiteSpace(deger))
+                {
+                    throw new InvalidOperationException("App.config içinde ApartmanDb bağlantısı yok.");
+                }
 
-        public static string ConnectionString =>
-            ConfigurationManager.ConnectionStrings["ApartmanDb"]?.ConnectionString
-            ?? VarsayilanBaglanti;
+                return deger;
+            }
+        }
 
         // Sistem yöneticisi hesabı: kayıt formundan alınamaz, yalnızca bu sınıf oluşturur/günceller.
         public static string AdminKullaniciAdi =>
@@ -27,12 +33,16 @@ namespace Apartman_Yönetim_Paneli_V0._1
 
         // Roller hiyerarşisi:
         // Admin → apartman yöneticisi oluşturur
-        // Apartman Yöneticisi → teknisyen atar; aidat/ödeme/gider dahil operasyonu yönetir
+        // Apartman Yöneticisi → teknisyen ve güvenlik atar; aidat/ödeme/gider dahil operasyonu yönetir
         // Diğerleri kendi panellerine girer
         public const string RolAdmin = "Admin";
         public const string RolYonetici = "Apartman Yöneticisi";
         public const string RolTeknisyen = "Teknisyen";
+        public const string RolGuvenlik = "Güvenlik";
         public const string RolSakin = "Apartman Sakini";
+        public const string GuvenlikKullaniciAdi = "güvenlik";
+        public const string GuvenlikSifre = "1234";
+        public const string DaireEtiketSql = "CONCAT(IFNULL(bl.BlokAdi, '-'), ' / ', d.DaireNo)";
         public const string DurumAktif = "Aktif";
         public const string DurumPasif = "Pasif";
         public const string ArizaBeklemede = "Beklemede";
@@ -123,9 +133,10 @@ namespace Apartman_Yönetim_Paneli_V0._1
         public static List<ListeKalemi> DaireListesi()
         {
             DataTable tablo = TabloGetir(
-                @"SELECT DaireID, CONCAT(IFNULL(Blok, '-'), ' / ', DaireNo) AS Etiket
-                  FROM Daireler
-                  ORDER BY Blok, DaireNo");
+                @"SELECT d.DaireID, " + DaireEtiketSql + @" AS Etiket
+                  FROM Daireler d
+                  INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+                  ORDER BY bl.BlokAdi, d.DaireNo");
             List<ListeKalemi> liste = new List<ListeKalemi>();
             foreach (DataRow satir in tablo.Rows)
             {
@@ -138,16 +149,11 @@ namespace Apartman_Yönetim_Paneli_V0._1
         public static List<ListeKalemi> KullaniciDaireleri(int kullaniciId)
         {
             DataTable tablo = TabloGetir(
-                @"SELECT DISTINCT DaireID, Etiket FROM (
-                      SELECT d.DaireID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Etiket
-                      FROM Sakinler s
-                      INNER JOIN Daireler d ON d.DaireID = s.DaireID
-                      WHERE s.KullaniciID = @id AND s.Aktif = 1
-                      UNION
-                      SELECT d.DaireID, CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Etiket
-                      FROM Daireler d
-                      WHERE d.KullaniciID = @id
-                  ) t
+                @"SELECT DISTINCT d.DaireID, " + DaireEtiketSql + @" AS Etiket
+                  FROM Sakinler s
+                  INNER JOIN Daireler d ON d.DaireID = s.DaireID
+                  INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+                  WHERE s.KullaniciID = @id AND s.Aktif = 1
                   ORDER BY Etiket",
                 ("@id", kullaniciId));
             List<ListeKalemi> liste = new List<ListeKalemi>();
@@ -176,18 +182,22 @@ namespace Apartman_Yönetim_Paneli_V0._1
 
         /// <summary>
         /// Giriş ekranı açılırken çağrılır.
-        /// Rolleri eksikse ekler, Admin kullanıcısı yoksa oluşturur, varsa şifre/rolünü senkronlar.
-        /// Böylece veritabanı sıfırlansa bile Admin hesabı her açılışta hazır olur.
+        /// Rolleri eksikse ekler. Admin ve güvenlik hesabı yoksa bir kez oluşturur.
+        /// Var olan şifreyi açılışta değiştirmez. Düz metin şifreleri özete çevirir.
         /// </summary>
         public static void AdminHesabiniHazirla()
         {
             using MySqlConnection baglanti = new MySqlConnection(ConnectionString);
             baglanti.Open();
+            EksikSutunuEkle(baglanti, "Sakinler", "AcilIletisim",
+                "ALTER TABLE Sakinler ADD COLUMN AcilIletisim VARCHAR(20) NULL AFTER Telefon");
+            DuzSifreleriOzetle(baglanti);
 
             // Önce rol sözlüğünü doldur; kullanıcı kaydı RolAdi metnine bağlıdır.
             RoluEkle(baglanti, RolAdmin);
             RoluEkle(baglanti, RolYonetici);
             RoluEkle(baglanti, RolTeknisyen);
+            RoluEkle(baglanti, RolGuvenlik);
             RoluEkle(baglanti, RolSakin);
 
             // Admin kullanıcı adı daha önce kaydedilmiş mi?
@@ -205,23 +215,100 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 ekle.Parameters.AddWithValue("@ad", "Sistem");
                 ekle.Parameters.AddWithValue("@soyad", "Yöneticisi");
                 ekle.Parameters.AddWithValue("@kullaniciAdi", AdminKullaniciAdi);
-                ekle.Parameters.AddWithValue("@sifre", AdminSifre);
+                ekle.Parameters.AddWithValue("@sifre", SifreKoruma.Ozetle(AdminSifre));
                 ekle.Parameters.AddWithValue("@rolAdi", RolAdmin);
                 ekle.ExecuteNonQuery();
-                return;
             }
 
-            // Hesap varsa şifre veya rol elle değişmiş olsa bile koddaki değerlere geri çek.
-            using MySqlCommand guncelle = new MySqlCommand(
-                @"UPDATE Kullanicilar
-                  SET Sifre = @sifre, RolAdi = @rolAdi, Ad = @ad, Soyad = @soyad
-                  WHERE KullaniciAdi = @kullaniciAdi", baglanti);
-            guncelle.Parameters.AddWithValue("@sifre", AdminSifre);
-            guncelle.Parameters.AddWithValue("@rolAdi", RolAdmin);
-            guncelle.Parameters.AddWithValue("@ad", "Sistem");
-            guncelle.Parameters.AddWithValue("@soyad", "Yöneticisi");
-            guncelle.Parameters.AddWithValue("@kullaniciAdi", AdminKullaniciAdi);
-            guncelle.ExecuteNonQuery();
+            GuvenlikHesabiniHazirla(baglanti);
+        }
+
+        private static void EksikSutunuEkle(MySqlConnection baglanti, string tablo, string sutun, string alterSql)
+        {
+            try
+            {
+                using MySqlCommand kontrol = new MySqlCommand(
+                    @"SELECT COUNT(*) FROM information_schema.columns
+                      WHERE table_schema = DATABASE() AND table_name = @tablo AND column_name = @sutun",
+                    baglanti);
+                kontrol.Parameters.AddWithValue("@tablo", tablo);
+                kontrol.Parameters.AddWithValue("@sutun", sutun);
+                if (Convert.ToInt32(kontrol.ExecuteScalar()) > 0)
+                {
+                    return;
+                }
+
+                using MySqlCommand alter = new MySqlCommand(alterSql, baglanti);
+                alter.ExecuteNonQuery();
+            }
+            catch (MySqlException)
+            {
+                // Yetki yoksa veya tablo yoksa ekranlar mevcut şemayla devam eder.
+            }
+        }
+
+        /// <summary>
+        /// Demo güvenlik hesabı yoksa bir kez oluşturulur. Var olan şifre korunur.
+        /// </summary>
+        private static void GuvenlikHesabiniHazirla(MySqlConnection baglanti)
+        {
+            using MySqlCommand kontrol = new MySqlCommand(
+                "SELECT COUNT(*) FROM Kullanicilar WHERE KullaniciAdi = @kullaniciAdi", baglanti);
+            kontrol.Parameters.AddWithValue("@kullaniciAdi", GuvenlikKullaniciAdi);
+            int kayitSayisi = Convert.ToInt32(kontrol.ExecuteScalar());
+
+            if (kayitSayisi == 0)
+            {
+                using MySqlCommand ekle = new MySqlCommand(
+                    @"INSERT INTO Kullanicilar (Ad, Soyad, KullaniciAdi, Sifre, RolAdi)
+                      VALUES (@ad, @soyad, @kullaniciAdi, @sifre, @rolAdi)", baglanti);
+                ekle.Parameters.AddWithValue("@ad", "Güvenlik");
+                ekle.Parameters.AddWithValue("@soyad", "Personeli");
+                ekle.Parameters.AddWithValue("@kullaniciAdi", GuvenlikKullaniciAdi);
+                ekle.Parameters.AddWithValue("@sifre", SifreKoruma.Ozetle(GuvenlikSifre));
+                ekle.Parameters.AddWithValue("@rolAdi", RolGuvenlik);
+                ekle.ExecuteNonQuery();
+            }
+        }
+
+        /// <summary>
+        /// Eski düz metin şifreleri bir kez özete çevirir. Özet olan satıra dokunmaz.
+        /// </summary>
+        private static void DuzSifreleriOzetle(MySqlConnection baglanti)
+        {
+            try
+            {
+                using MySqlCommand genislet = new MySqlCommand(
+                    "ALTER TABLE Kullanicilar MODIFY Sifre VARCHAR(255) NOT NULL", baglanti);
+                genislet.ExecuteNonQuery();
+            }
+            catch (MySqlException)
+            {
+                // Sütun zaten uygunsa veya yetki yoksa mevcut kayıtlarla devam edilir.
+            }
+
+            using MySqlCommand oku = new MySqlCommand(
+                "SELECT KullaniciID, Sifre FROM Kullanicilar", baglanti);
+            using MySqlDataReader okuyucu = oku.ExecuteReader();
+            List<(int Id, string Duz)> bekleyen = new List<(int, string)>();
+            while (okuyucu.Read())
+            {
+                string kayit = okuyucu.IsDBNull(1) ? "" : okuyucu.GetString(1);
+                if (!SifreKoruma.OzetMi(kayit) && kayit.Length > 0)
+                {
+                    bekleyen.Add((okuyucu.GetInt32(0), kayit));
+                }
+            }
+
+            okuyucu.Close();
+            foreach ((int id, string duz) in bekleyen)
+            {
+                using MySqlCommand yaz = new MySqlCommand(
+                    "UPDATE Kullanicilar SET Sifre = @sifre WHERE KullaniciID = @id", baglanti);
+                yaz.Parameters.AddWithValue("@sifre", SifreKoruma.Ozetle(duz));
+                yaz.Parameters.AddWithValue("@id", id);
+                yaz.ExecuteNonQuery();
+            }
         }
 
         /// <summary>

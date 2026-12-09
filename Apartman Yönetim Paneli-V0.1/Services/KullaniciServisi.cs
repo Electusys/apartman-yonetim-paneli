@@ -36,7 +36,8 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 return IslemSonucu.Hata("Şifreler birbiriyle eşleşmiyor.");
             }
 
-            if (string.Equals(kullaniciAdi, Veritabani.AdminKullaniciAdi, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(kullaniciAdi, Veritabani.AdminKullaniciAdi, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(kullaniciAdi, Veritabani.GuvenlikKullaniciAdi, StringComparison.OrdinalIgnoreCase))
             {
                 return IslemSonucu.Hata("Bu kullanıcı adı sistem tarafından ayrılmıştır.");
             }
@@ -62,7 +63,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
                     ("@ad", ad),
                     ("@soyad", soyad),
                     ("@kullaniciAdi", kullaniciAdi),
-                    ("@sifre", sifre),
+                    ("@sifre", SifreKoruma.Ozetle(sifre)),
                     ("@rolAdi", rolAdi));
                 return IslemSonucu.Ok();
             }
@@ -80,12 +81,11 @@ namespace Apartman_Yönetim_Paneli_V0._1
             }
 
             DataTable tablo = Veritabani.TabloGetir(
-                @"SELECT KullaniciID, Ad, Soyad, RolAdi, Durum
+                @"SELECT KullaniciID, Ad, Soyad, RolAdi, Durum, Sifre
                   FROM Kullanicilar
-                  WHERE KullaniciAdi = @kullaniciAdi AND Sifre = @sifre
+                  WHERE KullaniciAdi = @kullaniciAdi
                   LIMIT 1",
-                ("@kullaniciAdi", kullaniciAdi.Trim()),
-                ("@sifre", sifre));
+                ("@kullaniciAdi", kullaniciAdi.Trim()));
 
             if (tablo.Rows.Count == 0)
             {
@@ -93,6 +93,11 @@ namespace Apartman_Yönetim_Paneli_V0._1
             }
 
             DataRow satir = tablo.Rows[0];
+            string kayitli = Convert.ToString(satir["Sifre"]) ?? "";
+            if (!SifreKoruma.Dogrula(sifre, kayitli))
+            {
+                return IslemSonucu<OturumBilgisi>.Hata("Kullanıcı adı veya şifre hatalı.");
+            }
             string durum = satir["Durum"] == DBNull.Value
                 ? Veritabani.DurumAktif
                 : Convert.ToString(satir["Durum"]) ?? Veritabani.DurumAktif;
