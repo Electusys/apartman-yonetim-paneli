@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS Sakinler (
     Ad              VARCHAR(50)  NOT NULL,
     Soyad           VARCHAR(50)  NOT NULL,
     Telefon         VARCHAR(20)  NULL,
+    AcilIletisim    VARCHAR(20)  NULL,
     Aktif           TINYINT(1)   NOT NULL DEFAULT 1,
     KayitTarihi     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT FK_Sakinler_Daire
@@ -103,8 +104,7 @@ CREATE TABLE IF NOT EXISTS AidatBorclari (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- -----------------------------------------------------------------------------
--- Tablo 6 — Aidat Ödeme (aktör: Sakin kendi dairesi, Muhasebeci, Yönetici)
--- Her ödeme bir aidat faturası üretir. Sakin yalnızca kendi faturasını görür.
+-- Tablo 6 — Aidat Ödeme (aktör: Yönetici, Admin; sakin kendi dairesi)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS Odemeler (
     OdemeID         INT AUTO_INCREMENT PRIMARY KEY,
@@ -123,8 +123,7 @@ CREATE TABLE IF NOT EXISTS Odemeler (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- -----------------------------------------------------------------------------
--- Tablo 7 — Ortak Gider Kaydı (aktör: Yönetici, Muhasebeci)
--- Teknik servis ve genel harcama faturaları tüm sakinlere görünür.
+-- Tablo 7 — Ortak Gider Kaydı (aktör: Yönetici, Admin)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS Giderler (
     GiderID         INT AUTO_INCREMENT PRIMARY KEY,
@@ -136,42 +135,6 @@ CREATE TABLE IF NOT EXISTS Giderler (
     KayitTarihi     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT FK_Giderler_Kullanici
         FOREIGN KEY (KaydedenKullaniciID) REFERENCES Kullanicilar (KullaniciID)
-        ON UPDATE CASCADE ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- -----------------------------------------------------------------------------
--- Tablo 7b — Faturalar
--- Aidat faturası daireye bağlıdır. Harcama faturası apartman geneline açıktır.
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS Faturalar (
-    FaturaID        INT AUTO_INCREMENT PRIMARY KEY,
-    FaturaNo        VARCHAR(20)   NOT NULL,
-    Tur             VARCHAR(30)   NOT NULL COMMENT 'Aidat / Teknik Servis / Genel Harcama',
-    Baslik          VARCHAR(160)  NOT NULL,
-    Aciklama        VARCHAR(255)  NULL,
-    Tutar           DECIMAL(10,2) NOT NULL,
-    Tarih           DATE          NOT NULL,
-    DaireID         INT           NULL,
-    IlgiliOdemeID   INT           NULL,
-    IlgiliGiderID   INT           NULL,
-    OlusturanKullaniciID INT      NULL,
-    KayitTarihi     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY UK_Faturalar_No (FaturaNo),
-    UNIQUE KEY UK_Faturalar_Odeme (IlgiliOdemeID),
-    UNIQUE KEY UK_Faturalar_Gider (IlgiliGiderID),
-    KEY IX_Faturalar_Daire (DaireID),
-    KEY IX_Faturalar_Kullanici (OlusturanKullaniciID),
-    CONSTRAINT FK_Faturalar_Daire
-        FOREIGN KEY (DaireID) REFERENCES Daireler (DaireID)
-        ON UPDATE CASCADE ON DELETE SET NULL,
-    CONSTRAINT FK_Faturalar_Odeme
-        FOREIGN KEY (IlgiliOdemeID) REFERENCES Odemeler (OdemeID)
-        ON UPDATE CASCADE ON DELETE CASCADE,
-    CONSTRAINT FK_Faturalar_Gider
-        FOREIGN KEY (IlgiliGiderID) REFERENCES Giderler (GiderID)
-        ON UPDATE CASCADE ON DELETE CASCADE,
-    CONSTRAINT FK_Faturalar_Kullanici
-        FOREIGN KEY (OlusturanKullaniciID) REFERENCES Kullanicilar (KullaniciID)
         ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -188,6 +151,23 @@ CREATE TABLE IF NOT EXISTS Duyurular (
     CONSTRAINT FK_Duyurular_Kullanici
         FOREIGN KEY (OlusturanKullaniciID) REFERENCES Kullanicilar (KullaniciID)
         ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- -----------------------------------------------------------------------------
+-- Tablo 8b — Duyuru yorumları (aktör: tüm roller)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS DuyuruYorumlari (
+    YorumID     INT AUTO_INCREMENT PRIMARY KEY,
+    DuyuruID    INT  NOT NULL,
+    KullaniciID INT  NOT NULL,
+    Yorum       TEXT NOT NULL,
+    Tarih       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT FK_Yorum_Duyuru
+        FOREIGN KEY (DuyuruID) REFERENCES Duyurular (DuyuruID)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT FK_Yorum_Kullanici
+        FOREIGN KEY (KullaniciID) REFERENCES Kullanicilar (KullaniciID)
+        ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- -----------------------------------------------------------------------------

@@ -1,5 +1,3 @@
-using MySqlConnector;
-
 namespace Apartman_Yönetim_Paneli_V0._1
 {
     /// <summary>
@@ -7,6 +5,8 @@ namespace Apartman_Yönetim_Paneli_V0._1
     /// </summary>
     public partial class FrmKayit : Form
     {
+        private CheckBox? _kvkkOnay;
+
         public FrmKayit()
         {
             InitializeComponent();
@@ -38,76 +38,62 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 pnlSol,
                 "Kayıt Ol",
                 "Bu ekrandan yalnızca apartman sakini hesabı oluşturulur. Yönetici hesapları Admin panelinden açılır.");
+
+            _kvkkOnay = new CheckBox
+            {
+                Text = "KVKK aydınlatma metnini okudum.",
+                AutoSize = true,
+                ForeColor = UiTema.Yazi,
+                Location = new Point(0, 4)
+            };
+            Button btnKvkk = new Button
+            {
+                Text = "Metni oku",
+                Location = new Point(0, 32),
+                Size = new Size(150, 36)
+            };
+            UiTema.IkincilButon(btnKvkk);
+            btnKvkk.Click += (_, _) =>
+            {
+                using FrmKvkk kvkk = new FrmKvkk();
+                kvkk.ShowDialog(this);
+            };
+            Panel kvkkAlani = new Panel { Dock = DockStyle.Fill };
+            kvkkAlani.Controls.Add(btnKvkk);
+            kvkkAlani.Controls.Add(_kvkkOnay);
+            tableForm.Controls.Add(kvkkAlani, 0, 9);
         }
 
         private void btnKayitOl_Click(object? sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(txtAd.Text) ||
-                string.IsNullOrWhiteSpace(txtSoyad.Text) ||
-                string.IsNullOrWhiteSpace(txtKullaniciAdi.Text) ||
-                string.IsNullOrWhiteSpace(txtSifre.Text) ||
-                string.IsNullOrWhiteSpace(txtSifreTekrar.Text))
+            if (_kvkkOnay is not { Checked: true })
             {
-                MessageBox.Show("Lütfen tüm alanları doldurunuz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (txtSifre.Text != txtSifreTekrar.Text)
-            {
-                MessageBox.Show("Şifreler birbiriyle eşleşmiyor.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            string ad = txtAd.Text.Trim();
-            string soyad = txtSoyad.Text.Trim();
-            string kullaniciAdi = txtKullaniciAdi.Text.Trim();
-            string sifre = txtSifre.Text;
-
-            if (string.Equals(kullaniciAdi, Veritabani.AdminKullaniciAdi, StringComparison.OrdinalIgnoreCase))
-            {
-                MessageBox.Show("Bu kullanıcı adı sistem tarafından ayrılmıştır.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                FormIskeleti.Uyari("Kayıt için KVKK aydınlatma metnini okuyup onay kutusunu işaretleyin.");
                 return;
             }
 
             try
             {
-                using MySqlConnection baglanti = new MySqlConnection(Veritabani.ConnectionString);
-                baglanti.Open();
+                IslemSonucu sonuc = KullaniciServisi.Olustur(
+                    txtAd.Text,
+                    txtSoyad.Text,
+                    txtKullaniciAdi.Text,
+                    txtSifre.Text,
+                    txtSifreTekrar.Text,
+                    Veritabani.RolSakin);
 
-                using (MySqlCommand kontrolKomut = new MySqlCommand(
-                    "SELECT COUNT(*) FROM Kullanicilar WHERE KullaniciAdi = @kullaniciAdi", baglanti))
+                if (!sonuc.Basarili)
                 {
-                    kontrolKomut.Parameters.AddWithValue("@kullaniciAdi", kullaniciAdi);
-                    int kayitSayisi = Convert.ToInt32(kontrolKomut.ExecuteScalar());
-                    if (kayitSayisi > 0)
-                    {
-                        MessageBox.Show("Bu kullanıcı adı zaten kayıtlı. Lütfen başka bir kullanıcı adı seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        return;
-                    }
+                    FormIskeleti.Uyari(sonuc.Mesaj);
+                    return;
                 }
 
-                using (MySqlCommand ekleKomut = new MySqlCommand(
-                    @"INSERT INTO Kullanicilar (Ad, Soyad, KullaniciAdi, Sifre, RolAdi)
-                      VALUES (@ad, @soyad, @kullaniciAdi, @sifre, @rolAdi)", baglanti))
-                {
-                    ekleKomut.Parameters.AddWithValue("@ad", ad);
-                    ekleKomut.Parameters.AddWithValue("@soyad", soyad);
-                    ekleKomut.Parameters.AddWithValue("@kullaniciAdi", kullaniciAdi);
-                    ekleKomut.Parameters.AddWithValue("@sifre", SifreKoruma.Ozetle(sifre));
-                    ekleKomut.Parameters.AddWithValue("@rolAdi", Veritabani.RolSakin);
-                    ekleKomut.ExecuteNonQuery();
-                }
-
-                MessageBox.Show("Sakin hesabınız oluşturuldu. Giriş ekranından oturum açabilirsiniz.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                FormIskeleti.Bilgi("Sakin hesabınız oluşturuldu. Giriş ekranından oturum açabilirsiniz.");
                 Close();
-            }
-            catch (MySqlException ex) when (ex.Number == 1062)
-            {
-                MessageBox.Show("Bu kullanıcı adı zaten kayıtlı. Lütfen başka bir kullanıcı adı seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Kayıt sırasında bir hata oluştu:\n" + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                FormIskeleti.Hata(ex, "Kayıt sırasında bir hata oluştu");
             }
         }
 

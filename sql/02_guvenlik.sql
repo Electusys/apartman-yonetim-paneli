@@ -2,26 +2,12 @@
 -- Güvenlik rolü
 -- MySQL Workbench: bu dosyanın tamamını seçip Execute (şimşek) ile çalıştırın.
 -- Aidat, borç, ödeme ve kimlik tablolarına bağlantı yoktur.
--- Giriş: kullanıcı adı güvenlik / şifre 1234
+-- Demo giriş seed_data.sql içindedir. Eski güvenlik / 1234 hesabı açılışta ezilmez.
 -- =============================================================================
 
 USE ApartmanYonetimDB;
 
 INSERT IGNORE INTO Roller (RolAdi) VALUES ('Güvenlik');
-
-INSERT INTO Kullanicilar (Ad, Soyad, KullaniciAdi, Sifre, RolAdi, Durum)
-SELECT 'Güvenlik', 'Personeli', 'güvenlik', '1234', 'Güvenlik', 'Aktif'
-WHERE NOT EXISTS (
-    SELECT 1 FROM Kullanicilar WHERE KullaniciAdi = 'güvenlik'
-);
-
-UPDATE Kullanicilar
-SET Ad = 'Güvenlik',
-    Soyad = 'Personeli',
-    Sifre = '1234',
-    RolAdi = 'Güvenlik',
-    Durum = 'Aktif'
-WHERE KullaniciAdi = 'güvenlik';
 
 -- -----------------------------------------------------------------------------
 -- İşlem günlüğü. Güvenlik personelinin her işlemi burada kalır.
@@ -207,23 +193,25 @@ CREATE OR REPLACE VIEW vw_GuvenlikSakinRehberi AS
 SELECT
     s.Ad,
     s.Soyad,
-    CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
-    s.Telefon AS AcilIletisim
+    CONCAT(IFNULL(b.BlokAdi, '-'), ' / ', d.DaireNo) AS Daire,
+    COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon) AS AcilIletisim
 FROM Sakinler s
 INNER JOIN Daireler d ON d.DaireID = s.DaireID
+INNER JOIN Bloklar b ON b.BlokID = d.BlokID
 WHERE s.Aktif = 1;
 
 CREATE OR REPLACE VIEW vw_GuvenlikPlaka AS
 SELECT
     a.Plaka,
-    CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo) AS Daire,
+    CONCAT(IFNULL(b.BlokAdi, '-'), ' / ', d.DaireNo) AS Daire,
     (
         SELECT GROUP_CONCAT(CONCAT(s.Ad, ' ', s.Soyad) ORDER BY s.Ad SEPARATOR ', ')
         FROM Sakinler s
         WHERE s.DaireID = a.DaireID AND s.Aktif = 1
     ) AS Sakinler
 FROM KayitliAraclar a
-INNER JOIN Daireler d ON d.DaireID = a.DaireID;
+INNER JOIN Daireler d ON d.DaireID = a.DaireID
+INNER JOIN Bloklar b ON b.BlokID = d.BlokID;
 
 -- Olay ve işlem günlüğü satırları sonradan değiştirilemez / silinemez.
 DROP TRIGGER IF EXISTS trg_olay_guncelleme_engelle;

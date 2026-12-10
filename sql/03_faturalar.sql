@@ -35,11 +35,12 @@ CREATE TABLE IF NOT EXISTS Faturalar (
 
 INSERT INTO Faturalar (FaturaNo, Tur, Baslik, Aciklama, Tutar, Tarih, DaireID, IlgiliOdemeID, OlusturanKullaniciID)
 SELECT CONCAT('AID-', LPAD(o.OdemeID, 6, '0')), 'Aidat', CONCAT('Aidat ödemesi · ', dnm.Donem),
-       CONCAT(IFNULL(d.Blok, '-'), ' / ', d.DaireNo, ' · ', o.OdemeYontemi),
-       o.Tutar, o.OdemeTarihi, b.DaireID, o.OdemeID, o.KaydedenKullaniciID
+       CONCAT(IFNULL(bl.BlokAdi, '-'), ' / ', d.DaireNo, ' · ', o.OdemeYontemi),
+       o.Tutar, o.OdemeTarihi, borc.DaireID, o.OdemeID, o.KaydedenKullaniciID
 FROM Odemeler o
-INNER JOIN AidatBorclari b ON b.AidatBorcID = o.AidatBorcID
-INNER JOIN Daireler d ON d.DaireID = b.DaireID
+INNER JOIN AidatBorclari borc ON borc.AidatBorcID = o.AidatBorcID
+INNER JOIN Daireler d ON d.DaireID = borc.DaireID
+INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
 INNER JOIN AidatDonemleri dnm ON dnm.AidatDonemID = b.AidatDonemID
 WHERE NOT EXISTS (SELECT 1 FROM Faturalar f WHERE f.IlgiliOdemeID = o.OdemeID);
 
