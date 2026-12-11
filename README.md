@@ -48,7 +48,6 @@ Arayüz: koyu antrasit arka plan, fıstık yeşili vurgu (`#c5e11d`), sol dikey 
 | Rol | Kullanıcı adı | Şifre |
 | --- | --- | --- |
 | Admin | `admin` | `1234` |
-| Güvenlik | `güvenlik` | `1234` |
 
 Admin şifresi `App.config` / yayınlanan `.dll.config` dosyasından değiştirilebilir. Uygulama açılırken Admin ve güvenlik hesapları yoksa otomatik oluşturulur. Polis ve İtfaiye düğmeleri arama yapmaz; yalnızca kayıt açar.
 
