@@ -53,7 +53,7 @@ public static class Islemler
         return new GirisSonucu(true, "", oturum);
     }
 
-    public static Sonuc SakinKaydi(string ad, string soyad, string kullaniciAdi, string sifre, string sifreTekrar)
+    public static Sonuc SakinKaydi(string ad, string soyad, string kullaniciAdi, string telefon, string sifre, string sifreTekrar)
     {
         Sonuc eksik = Zorunlu(ad, soyad, kullaniciAdi, sifre, sifreTekrar);
         if (!eksik.Tamam)
@@ -61,12 +61,17 @@ public static class Islemler
             return eksik;
         }
 
+        if (string.IsNullOrWhiteSpace(telefon))
+        {
+            return new Sonuc(false, "Kayıt için telefon numarası zorunludur.");
+        }
+
         if (sifre != sifreTekrar)
         {
             return new Sonuc(false, "Şifreler birbiriyle eşleşmiyor.");
         }
 
-        return KullaniciEkle(ad, soyad, kullaniciAdi, sifre, Veritabani.RolSakin,
+        return KullaniciEkle(ad, soyad, kullaniciAdi, telefon, sifre, Veritabani.RolSakin,
             "Bu kullanıcı adı sistem tarafından ayrılmıştır.",
             "Sakin hesabınız oluşturuldu. Giriş ekranından oturum açabilirsiniz.");
     }
@@ -84,7 +89,7 @@ public static class Islemler
             return new Sonuc(false, "Şifreler birbiriyle eşleşmiyor.");
         }
 
-        return KullaniciEkle(ad, soyad, kullaniciAdi, sifre, Veritabani.RolYonetici,
+        return KullaniciEkle(ad, soyad, kullaniciAdi, "", sifre, Veritabani.RolYonetici,
             "Admin kullanıcı adı değiştirilemez ve başkasına verilemez.",
             "Apartman yöneticisi hesabı oluşturuldu.");
     }
@@ -107,7 +112,7 @@ public static class Islemler
             return new Sonuc(false, "Yönetici yalnızca teknisyen veya güvenlik atayabilir.");
         }
 
-        return KullaniciEkle(ad, soyad, kullaniciAdi, sifre, rolAdi,
+        return KullaniciEkle(ad, soyad, kullaniciAdi, "", sifre, rolAdi,
             "Admin kullanıcı adı başkasına verilemez.",
             rolAdi + " hesabı oluşturuldu.");
     }
@@ -441,8 +446,14 @@ public static class Islemler
         return new Sonuc(true, "");
     }
 
-    private static Sonuc KullaniciEkle(string ad, string soyad, string kullaniciAdi, string sifre, string rol, string ayrilmisMesaj, string basari)
+    private static Sonuc KullaniciEkle(string ad, string soyad, string kullaniciAdi, string telefon, string sifre, string rol, string ayrilmisMesaj, string basari)
     {
+        string telefonRakam = TelefonFormati.Rakam(telefon);
+        if (telefonRakam.Length > 0 && !TelefonFormati.Gecerli(telefonRakam))
+        {
+            return new Sonuc(false, "Telefon numarası 05 ile başlayan 11 haneli bir cep numarası olmalıdır.");
+        }
+
         if (string.Equals(kullaniciAdi.Trim(), Veritabani.AdminKullaniciAdi, StringComparison.OrdinalIgnoreCase)
             || string.Equals(kullaniciAdi.Trim(), Veritabani.GuvenlikKullaniciAdi, StringComparison.OrdinalIgnoreCase))
         {
@@ -456,11 +467,19 @@ public static class Islemler
                 return new Sonuc(false, "Bu kullanıcı adı zaten kayıtlı.");
             }
 
+            if (telefonRakam.Length > 0 && Veritabani.Sayi(
+                    "SELECT COUNT(*) FROM Kullanicilar WHERE REGEXP_REPLACE(IFNULL(Telefon, ''), '[^0-9]', '') = @telefon",
+                    ("@telefon", telefonRakam)) > 0)
+            {
+                return new Sonuc(false, "Bu telefon numarası başka bir hesapta kayıtlı.");
+            }
+
             Veritabani.Calistir(
-                @"INSERT INTO Kullanicilar (Ad, Soyad, KullaniciAdi, Sifre, RolAdi)
-                  VALUES (@ad, @soyad, @kullaniciAdi, @sifre, @rolAdi)",
+                @"INSERT INTO Kullanicilar (Ad, Soyad, Telefon, KullaniciAdi, Sifre, RolAdi)
+                  VALUES (@ad, @soyad, @telefon, @kullaniciAdi, @sifre, @rolAdi)",
                 ("@ad", ad.Trim()),
                 ("@soyad", soyad.Trim()),
+                ("@telefon", telefonRakam.Length == 0 ? null : TelefonFormati.Yaz(telefonRakam)),
                 ("@kullaniciAdi", kullaniciAdi.Trim()),
                 ("@sifre", SifreKoruma.Ozetle(sifre)),
                 ("@rolAdi", rol));

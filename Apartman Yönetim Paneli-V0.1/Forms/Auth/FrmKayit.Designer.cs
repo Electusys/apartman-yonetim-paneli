@@ -33,6 +33,8 @@ namespace Apartman_Yönetim_Paneli_V0._1
             txtSoyad = new TextBox();
             lblKullaniciAdi = new Label();
             txtKullaniciAdi = new TextBox();
+            lblTelefon = new Label();
+            txtTelefon = new TextBox();
             tableSifre = new TableLayoutPanel();
             lblSifre = new Label();
             txtSifre = new TextBox();
@@ -131,17 +133,21 @@ namespace Apartman_Yönetim_Paneli_V0._1
             tableForm.Controls.Add(tableAdSoyad, 0, 2);
             tableForm.Controls.Add(lblKullaniciAdi, 0, 3);
             tableForm.Controls.Add(txtKullaniciAdi, 0, 4);
-            tableForm.Controls.Add(tableSifre, 0, 5);
-            tableForm.Controls.Add(lblRolBilgi, 0, 6);
-            tableForm.Controls.Add(btnKayitOl, 0, 7);
-            tableForm.Controls.Add(btnGirisDon, 0, 8);
+            tableForm.Controls.Add(lblTelefon, 0, 5);
+            tableForm.Controls.Add(txtTelefon, 0, 6);
+            tableForm.Controls.Add(tableSifre, 0, 7);
+            tableForm.Controls.Add(lblRolBilgi, 0, 8);
+            tableForm.Controls.Add(btnKayitOl, 0, 9);
+            tableForm.Controls.Add(btnGirisDon, 0, 10);
             tableForm.Dock = DockStyle.Fill;
             tableForm.Location = new Point(40, 40);
             tableForm.Name = "tableForm";
-            tableForm.RowCount = 10;
+            tableForm.RowCount = 12;
             tableForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
             tableForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
             tableForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 86F));
+            tableForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
+            tableForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
             tableForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
             tableForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
             tableForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 86F));
@@ -254,6 +260,28 @@ namespace Apartman_Yönetim_Paneli_V0._1
             txtKullaniciAdi.Name = "txtKullaniciAdi";
             txtKullaniciAdi.TabIndex = 5;
             // 
+            // lblTelefon
+            // 
+            lblTelefon.AutoSize = true;
+            lblTelefon.Dock = DockStyle.Bottom;
+            lblTelefon.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblTelefon.ForeColor = Color.FromArgb(154, 160, 176);
+            lblTelefon.Name = "lblTelefon";
+            lblTelefon.TabIndex = 6;
+            lblTelefon.Text = "Telefon Numarası";
+            // 
+            // txtTelefon
+            // 
+            txtTelefon.BackColor = Color.FromArgb(42, 46, 61);
+            txtTelefon.BorderStyle = BorderStyle.FixedSingle;
+            txtTelefon.Dock = DockStyle.Top;
+            txtTelefon.Font = new Font("Segoe UI", 11F);
+            txtTelefon.ForeColor = Color.FromArgb(236, 237, 232);
+            txtTelefon.MaxLength = 20;
+            txtTelefon.Name = "txtTelefon";
+            txtTelefon.PlaceholderText = "05XX XXX XX XX";
+            txtTelefon.TabIndex = 7;
+            // 
             // tableSifre
             // 
             tableSifre.ColumnCount = 2;
@@ -364,7 +392,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.FromArgb(31, 34, 43);
-            ClientSize = new Size(980, 640);
+            ClientSize = new Size(980, 760);
             Controls.Add(tableAna);
             MinimumSize = new Size(920, 580);
             Name = "FrmKayit";
@@ -403,6 +431,8 @@ namespace Apartman_Yönetim_Paneli_V0._1
         private Label lblSifre;
         private TextBox txtKullaniciAdi;
         private Label lblKullaniciAdi;
+        private TextBox txtTelefon;
+        private Label lblTelefon;
         private TextBox txtSoyad;
         private Label lblSoyad;
         private TextBox txtAd;

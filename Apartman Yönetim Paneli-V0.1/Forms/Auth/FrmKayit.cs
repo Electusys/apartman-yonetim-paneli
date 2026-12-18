@@ -23,12 +23,14 @@ namespace Apartman_Yönetim_Paneli_V0._1
             lblAd.ForeColor = UiTema.YaziSoluk;
             lblSoyad.ForeColor = UiTema.YaziSoluk;
             lblKullaniciAdi.ForeColor = UiTema.YaziSoluk;
+            lblTelefon.ForeColor = UiTema.YaziSoluk;
             lblSifre.ForeColor = UiTema.YaziSoluk;
             lblSifreTekrar.ForeColor = UiTema.YaziSoluk;
             lblRolBilgi.ForeColor = UiTema.Vurgu;
             UiTema.MetinKutusu(txtAd);
             UiTema.MetinKutusu(txtSoyad);
             UiTema.MetinKutusu(txtKullaniciAdi);
+            UiTema.MetinKutusu(txtTelefon);
             UiTema.MetinKutusu(txtSifre);
             UiTema.MetinKutusu(txtSifreTekrar);
             UiTema.BirincilButon(btnKayitOl);
@@ -61,11 +63,17 @@ namespace Apartman_Yönetim_Paneli_V0._1
             Panel kvkkAlani = new Panel { Dock = DockStyle.Fill };
             kvkkAlani.Controls.Add(btnKvkk);
             kvkkAlani.Controls.Add(_kvkkOnay);
-            tableForm.Controls.Add(kvkkAlani, 0, 9);
+            tableForm.Controls.Add(kvkkAlani, 0, 11);
         }
 
         private void btnKayitOl_Click(object? sender, EventArgs e)
         {
+            if (string.IsNullOrWhiteSpace(txtTelefon.Text))
+            {
+                FormIskeleti.Uyari("Kayıt için telefon numarası zorunludur.");
+                return;
+            }
+
             if (_kvkkOnay is not { Checked: true })
             {
                 FormIskeleti.Uyari("Kayıt için KVKK aydınlatma metnini okuyup onay kutusunu işaretleyin.");
@@ -78,6 +86,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
                     txtAd.Text,
                     txtSoyad.Text,
                     txtKullaniciAdi.Text,
+                    txtTelefon.Text,
                     txtSifre.Text,
                     txtSifreTekrar.Text,
                     Veritabani.RolSakin);

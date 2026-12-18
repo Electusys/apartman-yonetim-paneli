@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS Kullanicilar (
     RolAdi        VARCHAR(50)  NOT NULL,
     Durum         VARCHAR(20)  NOT NULL DEFAULT 'Aktif',
     KayitTarihi   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY UK_Kullanicilar_KullaniciAdi (KullaniciAdi)
+    UNIQUE KEY UK_Kullanicilar_KullaniciAdi (KullaniciAdi),
+    UNIQUE KEY UK_Kullanicilar_Telefon (Telefon)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Senaryo tabloları için ardından şunu çalıştırın:

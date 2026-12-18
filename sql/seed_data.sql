@@ -52,11 +52,15 @@ INSERT IGNORE INTO Roller (RolAdi) VALUES
 SET @sifre := 'pbkdf2$100000$FLsPxjRXQdvnKudKtelZkA==$htirro3abzSb32wfz538Zasz3qT5nRPubIvTIh2lceA=';
 
 INSERT INTO Kullanicilar (Ad, Soyad, Telefon, KullaniciAdi, Sifre, RolAdi, Durum)
-SELECT 'Sistem', 'Yöneticisi', '0212 000 00 00', 'admin', @sifre, 'Admin', 'Aktif'
+SELECT 'Sistem', 'Yöneticisi', '0532 000 00 00', 'admin', @sifre, 'Admin', 'Aktif'
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM Kullanicilar WHERE KullaniciAdi = 'admin');
 
-UPDATE Kullanicilar SET Sifre = @sifre, Durum = 'Aktif' WHERE KullaniciAdi = 'admin';
+UPDATE Kullanicilar
+SET Sifre = @sifre,
+    Durum = 'Aktif',
+    Telefon = IF(Telefon IS NULL OR TRIM(Telefon) = '', '0532 000 00 00', Telefon)
+WHERE KullaniciAdi = 'admin';
 
 INSERT INTO Kullanicilar (Ad, Soyad, Telefon, KullaniciAdi, Sifre, RolAdi, Durum) VALUES
 ('Mehmet', 'Kaya', '0532 111 22 01', 'mehmet.kaya', @sifre, 'Apartman Yöneticisi', 'Aktif'),

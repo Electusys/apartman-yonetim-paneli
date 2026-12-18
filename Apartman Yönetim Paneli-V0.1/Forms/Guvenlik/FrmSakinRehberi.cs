@@ -62,10 +62,11 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 string katla = LatinKatla(aranan);
                 _dgv.DataSource = Veritabani.TabloGetir(
                     @"SELECT s.Ad, s.Soyad, " + Veritabani.DaireEtiketSql + @" AS Daire,
-                             COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon, '') AS AcilIletisim
+                             COALESCE(NULLIF(s.AcilIletisim, ''), NULLIF(s.Telefon, ''), k.Telefon, '') AS AcilIletisim
                       FROM Sakinler s
                       INNER JOIN Daireler d ON d.DaireID = s.DaireID
                       INNER JOIN Bloklar bl ON bl.BlokID = d.BlokID
+                      LEFT JOIN Kullanicilar k ON k.KullaniciID = s.KullaniciID
                       WHERE s.Aktif = 1
                         AND (@ara = ''
                          OR s.Ad LIKE @like OR s.Soyad LIKE @like
@@ -73,7 +74,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
                          OR s.Ad LIKE @katla OR s.Soyad LIKE @katla
                          OR CONCAT(s.Ad, ' ', s.Soyad) LIKE @katla
                          OR " + Veritabani.DaireEtiketSql + @" LIKE @like
-                         OR COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon, '') LIKE @like)
+                         OR COALESCE(NULLIF(s.AcilIletisim, ''), NULLIF(s.Telefon, ''), k.Telefon, '') LIKE @like)
                       ORDER BY bl.BlokAdi, d.DaireNo, s.Ad, s.Soyad",
                     ("@ara", aranan),
                     ("@like", "%" + aranan + "%"),

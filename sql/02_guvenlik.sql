@@ -194,10 +194,11 @@ SELECT
     s.Ad,
     s.Soyad,
     CONCAT(IFNULL(b.BlokAdi, '-'), ' / ', d.DaireNo) AS Daire,
-    COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon) AS AcilIletisim
+    COALESCE(NULLIF(s.AcilIletisim, ''), NULLIF(s.Telefon, ''), k.Telefon) AS AcilIletisim
 FROM Sakinler s
 INNER JOIN Daireler d ON d.DaireID = s.DaireID
 INNER JOIN Bloklar b ON b.BlokID = d.BlokID
+LEFT JOIN Kullanicilar k ON k.KullaniciID = s.KullaniciID
 WHERE s.Aktif = 1;
 
 CREATE OR REPLACE VIEW vw_GuvenlikPlaka AS

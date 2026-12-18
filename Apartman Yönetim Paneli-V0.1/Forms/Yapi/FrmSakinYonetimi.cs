@@ -63,8 +63,9 @@ namespace Apartman_Yönetim_Paneli_V0._1
             try
             {
                 _dgv.DataSource = Veritabani.TabloGetir(
-                    @"SELECT s.SakinID, s.Ad, s.Soyad, s.Telefon,
-                             COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon, '') AS AcilIletisim,
+                    @"SELECT s.SakinID, s.Ad, s.Soyad,
+                             COALESCE(NULLIF(s.Telefon, ''), k.Telefon, '') AS Telefon,
+                             COALESCE(NULLIF(s.AcilIletisim, ''), NULLIF(s.Telefon, ''), k.Telefon, '') AS AcilIletisim,
                              " + Veritabani.DaireEtiketSql + @" AS Daire,
                              k.KullaniciAdi, s.Aktif, s.KayitTarihi
                       FROM Sakinler s
@@ -124,6 +125,18 @@ namespace Apartman_Yönetim_Paneli_V0._1
             }
 
             int kullaniciId = _cmbKullanici.SelectedItem is ListeKalemi k && k.Id > 0 ? k.Id : 0;
+            string? telefon = null;
+            if (!string.IsNullOrWhiteSpace(_txtTelefon.Text))
+            {
+                string rakam = TelefonFormati.Rakam(_txtTelefon.Text);
+                if (!TelefonFormati.Gecerli(rakam))
+                {
+                    FormIskeleti.Uyari("Telefon numarası 05 ile başlayan 11 haneli bir cep numarası olmalıdır.");
+                    return;
+                }
+
+                telefon = TelefonFormati.Yaz(rakam);
+            }
 
             try
             {
@@ -140,13 +153,14 @@ namespace Apartman_Yönetim_Paneli_V0._1
                     ("@kullanici", kullaniciId == 0 ? null : kullaniciId),
                     ("@ad", _txtAd.Text.Trim()),
                     ("@soyad", _txtSoyad.Text.Trim()),
-                    ("@telefon", string.IsNullOrWhiteSpace(_txtTelefon.Text) ? null : _txtTelefon.Text.Trim()),
+                    ("@telefon", telefon),
                     ("@acil", string.IsNullOrWhiteSpace(_txtAcil.Text) ? null : _txtAcil.Text.Trim()));
 
-                if (kullaniciId > 0)
+                if (kullaniciId > 0 && telefon != null)
                 {
-                    Veritabani.Calistir("UPDATE Kullanicilar SET Telefon = COALESCE(Telefon, @t) WHERE KullaniciID = @k",
-                        ("@t", _txtTelefon.Text.Trim()), ("@k", kullaniciId));
+                    Veritabani.Calistir("UPDATE Kullanicilar SET Telefon = @t WHERE KullaniciID = @k",
+                        ("@t", telefon),
+                        ("@k", kullaniciId));
                 }
 
                 _txtAd.Clear();

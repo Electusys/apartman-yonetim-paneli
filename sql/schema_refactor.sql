@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS Kullanicilar (
     RolAdi        VARCHAR(50)  NOT NULL,
     Durum         VARCHAR(20)  NOT NULL DEFAULT 'Aktif',
     KayitTarihi   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY UK_Kullanicilar_KullaniciAdi (KullaniciAdi)
+    UNIQUE KEY UK_Kullanicilar_KullaniciAdi (KullaniciAdi),
+    UNIQUE KEY UK_Kullanicilar_Telefon (Telefon)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_turkish_ci;
 
 CREATE TABLE IF NOT EXISTS Bloklar (
@@ -151,6 +152,38 @@ SELECT IF(
     'SELECT 1',
     'ALTER TABLE Kullanicilar ADD COLUMN Telefon VARCHAR(20) NULL AFTER Soyad'
 ) INTO @sql;
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+UPDATE Kullanicilar SET Telefon = NULL WHERE Telefon IS NOT NULL AND TRIM(Telefon) = '';
+
+UPDATE Kullanicilar k
+INNER JOIN Sakinler sk ON sk.KullaniciID = k.KullaniciID AND sk.Aktif = 1
+SET k.Telefon = sk.Telefon
+WHERE (k.Telefon IS NULL OR TRIM(k.Telefon) = '')
+  AND sk.Telefon IS NOT NULL AND TRIM(sk.Telefon) <> '';
+
+UPDATE Kullanicilar
+SET Telefon = CONCAT(
+        '05', LPAD(32 + MOD(KullaniciID, 60), 2, '0'), ' ',
+        LPAD(MOD(KullaniciID, 1000), 3, '0'), ' ',
+        LPAD(MOD(FLOOR(KullaniciID / 10), 100), 2, '0'), ' ',
+        LPAD(MOD(KullaniciID, 100), 2, '0'))
+WHERE KullaniciID > 0 AND (Telefon IS NULL OR TRIM(Telefon) = '');
+
+SET @dup := (
+    SELECT COUNT(*) FROM (
+        SELECT REGEXP_REPLACE(Telefon, '[^0-9]', '') AS rakam
+        FROM Kullanicilar WHERE Telefon IS NOT NULL
+        GROUP BY rakam HAVING COUNT(*) > 1
+    ) cift
+);
+SET @idx := (
+    SELECT COUNT(*) FROM information_schema.statistics
+    WHERE table_schema = DATABASE() AND table_name = 'Kullanicilar' AND index_name = 'UK_Kullanicilar_Telefon'
+);
+SET @sql := IF(@dup = 0 AND @idx = 0,
+    'ALTER TABLE Kullanicilar ADD UNIQUE KEY UK_Kullanicilar_Telefon (Telefon)',
+    'SELECT 1');
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 
 SET @sql := NULL;
@@ -284,10 +317,11 @@ SELECT
     s.Ad,
     s.Soyad,
     CONCAT(IFNULL(b.BlokAdi, '-'), ' / ', d.DaireNo) AS Daire,
-    COALESCE(NULLIF(s.AcilIletisim, ''), s.Telefon) AS AcilIletisim
+    COALESCE(NULLIF(s.AcilIletisim, ''), NULLIF(s.Telefon, ''), k.Telefon) AS AcilIletisim
 FROM Sakinler s
 INNER JOIN Daireler d ON d.DaireID = s.DaireID
 INNER JOIN Bloklar b ON b.BlokID = d.BlokID
+LEFT JOIN Kullanicilar k ON k.KullaniciID = s.KullaniciID
 WHERE s.Aktif = 1;
 
 CREATE OR REPLACE VIEW vw_GuvenlikPlaka AS

@@ -71,6 +71,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
                     txtAd.Text,
                     txtSoyad.Text,
                     txtKullaniciAdi.Text,
+                    "",
                     txtSifre.Text,
                     txtSifreTekrar.Text,
                     rolAdi,

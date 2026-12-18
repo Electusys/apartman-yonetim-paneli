@@ -12,6 +12,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             string ad,
             string soyad,
             string kullaniciAdi,
+            string telefon,
             string sifre,
             string sifreTekrar,
             string rolAdi,
@@ -21,6 +22,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             ad = ad.Trim();
             soyad = soyad.Trim();
             kullaniciAdi = kullaniciAdi.Trim();
+            string telefonRakam = TelefonFormati.Rakam(telefon);
 
             if (string.IsNullOrWhiteSpace(ad) ||
                 string.IsNullOrWhiteSpace(soyad) ||
@@ -29,6 +31,11 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 string.IsNullOrWhiteSpace(sifreTekrar))
             {
                 return IslemSonucu.Hata("Lütfen tüm alanları doldurunuz.");
+            }
+
+            if (telefonRakam.Length > 0 && !TelefonFormati.Gecerli(telefonRakam))
+            {
+                return IslemSonucu.Hata("Telefon numarası 05 ile başlayan 11 haneli bir cep numarası olmalıdır.");
             }
 
             if (sifre != sifreTekrar)
@@ -55,13 +62,22 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 return IslemSonucu.Hata("Bu kullanıcı adı zaten kayıtlı.");
             }
 
+            if (telefonRakam.Length > 0 && Veritabani.Sayi(
+                    @"SELECT COUNT(*) FROM Kullanicilar
+                      WHERE REGEXP_REPLACE(IFNULL(Telefon, ''), '[^0-9]', '') = @telefon",
+                    ("@telefon", telefonRakam)) > 0)
+            {
+                return IslemSonucu.Hata("Bu telefon numarası başka bir hesapta kayıtlı.");
+            }
+
             try
             {
                 Veritabani.Calistir(
-                    @"INSERT INTO Kullanicilar (Ad, Soyad, KullaniciAdi, Sifre, RolAdi)
-                      VALUES (@ad, @soyad, @kullaniciAdi, @sifre, @rolAdi)",
+                    @"INSERT INTO Kullanicilar (Ad, Soyad, Telefon, KullaniciAdi, Sifre, RolAdi)
+                      VALUES (@ad, @soyad, @telefon, @kullaniciAdi, @sifre, @rolAdi)",
                     ("@ad", ad),
                     ("@soyad", soyad),
+                    ("@telefon", telefonRakam.Length == 0 ? null : TelefonFormati.Yaz(telefonRakam)),
                     ("@kullaniciAdi", kullaniciAdi),
                     ("@sifre", SifreKoruma.Ozetle(sifre)),
                     ("@rolAdi", rolAdi));
@@ -69,7 +85,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             }
             catch (MySqlException ex) when (ex.Number == 1062)
             {
-                return IslemSonucu.Hata("Bu kullanıcı adı zaten kayıtlı.");
+                return IslemSonucu.Hata("Bu kullanıcı adı veya telefon numarası zaten kayıtlı.");
             }
         }
 
@@ -125,7 +141,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             if (roller.Length == 1)
             {
                 return Veritabani.TabloGetir(
-                    @"SELECT KullaniciID, Ad, Soyad, KullaniciAdi, RolAdi
+                    @"SELECT KullaniciID, Ad, Soyad, KullaniciAdi, Telefon, RolAdi
                       FROM Kullanicilar
                       WHERE RolAdi = @rol
                       ORDER BY KullaniciID DESC",
@@ -133,7 +149,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             }
 
             return Veritabani.TabloGetir(
-                @"SELECT KullaniciID, Ad, Soyad, KullaniciAdi, RolAdi
+                @"SELECT KullaniciID, Ad, Soyad, KullaniciAdi, Telefon, RolAdi
                   FROM Kullanicilar
                   WHERE RolAdi IN (@rol1, @rol2)
                   ORDER BY RolAdi, KullaniciID DESC",
@@ -146,6 +162,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             UiTema.KolonBasliklari(grid,
                 ("KullaniciID", "ID"),
                 ("KullaniciAdi", "Kullanıcı Adı"),
+                ("Telefon", "Telefon"),
                 ("RolAdi", "Rol"));
         }
     }

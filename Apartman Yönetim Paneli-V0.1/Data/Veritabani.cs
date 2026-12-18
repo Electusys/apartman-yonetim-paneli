@@ -189,8 +189,11 @@ namespace Apartman_Yönetim_Paneli_V0._1
         {
             using MySqlConnection baglanti = new MySqlConnection(ConnectionString);
             baglanti.Open();
+            EksikSutunuEkle(baglanti, "Kullanicilar", "Telefon",
+                "ALTER TABLE Kullanicilar ADD COLUMN Telefon VARCHAR(20) NULL AFTER Soyad");
             EksikSutunuEkle(baglanti, "Sakinler", "AcilIletisim",
                 "ALTER TABLE Sakinler ADD COLUMN AcilIletisim VARCHAR(20) NULL AFTER Telefon");
+            BosTelefonlariDoldur(baglanti);
             DuzSifreleriOzetle(baglanti);
 
             // Önce rol sözlüğünü doldur; kullanıcı kaydı RolAdi metnine bağlıdır.
@@ -221,6 +224,36 @@ namespace Apartman_Yönetim_Paneli_V0._1
             }
 
             GuvenlikHesabiniHazirla(baglanti);
+        }
+
+        private static void BosTelefonlariDoldur(MySqlConnection baglanti)
+        {
+            try
+            {
+                using MySqlCommand oku = new MySqlCommand(
+                    "SELECT KullaniciID FROM Kullanicilar WHERE Telefon IS NULL OR TRIM(Telefon) = ''",
+                    baglanti);
+                using MySqlDataReader okuyucu = oku.ExecuteReader();
+                List<int> bos = new List<int>();
+                while (okuyucu.Read())
+                {
+                    bos.Add(okuyucu.GetInt32(0));
+                }
+
+                okuyucu.Close();
+                foreach (int id in bos)
+                {
+                    using MySqlCommand yaz = new MySqlCommand(
+                        "UPDATE Kullanicilar SET Telefon = @telefon WHERE KullaniciID = @id AND (Telefon IS NULL OR TRIM(Telefon) = '')",
+                        baglanti);
+                    yaz.Parameters.AddWithValue("@telefon", TelefonFormati.Uret(id));
+                    yaz.Parameters.AddWithValue("@id", id);
+                    yaz.ExecuteNonQuery();
+                }
+            }
+            catch (MySqlException)
+            {
+            }
         }
 
         private static void EksikSutunuEkle(MySqlConnection baglanti, string tablo, string sutun, string alterSql)
