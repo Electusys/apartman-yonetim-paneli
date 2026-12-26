@@ -173,7 +173,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
             kutu.ForeColor = Yazi;
             kutu.BorderStyle = BorderStyle.FixedSingle;
             kutu.DecimalPlaces = 2;
-            kutu.Maximum = 1000000;
+            kutu.Maximum = 10000000;
             kutu.ThousandsSeparator = true;
             kutu.Font = new Font("Segoe UI", 11F);
         }
