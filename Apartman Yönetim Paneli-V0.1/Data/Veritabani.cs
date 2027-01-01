@@ -17,7 +17,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
                 string? deger = ConfigurationManager.ConnectionStrings["ApartmanDb"]?.ConnectionString;
                 if (string.IsNullOrWhiteSpace(deger))
                 {
-                    throw new InvalidOperationException("App.config içinde ApartmanDb bağlantısı yok.");
+                    throw new ConfigurationErrorsException("ApartmanDb bağlantısı eksik veya boş.");
                 }
 
                 return deger;
@@ -52,11 +52,77 @@ namespace Apartman_Yönetim_Paneli_V0._1
         public const string BorcKismi = "KismiOdendi";
         public const string BorcOdendi = "Odendi";
 
+        private const string AyarYardimi =
+            "App.config veya yayın klasöründeki *.dll.config dosyasında ApartmanDb kaydını kontrol edin.";
+
+        public static string HataMetni(Exception hata)
+        {
+            for (Exception? neden = hata; neden != null; neden = neden.InnerException)
+            {
+                // Bozuk yapılandırmayı hata gösterirken tekrar okumayın.
+                if (neden is ConfigurationErrorsException)
+                    return "Veritabanı yapılandırması eksik veya geçersiz. " + AyarYardimi;
+
+                if (neden is MySqlException mysql)
+                {
+                    string oneri = mysql.Number switch
+                    {
+                        1045 => "MySQL oturumu açılamadı. Veritabanı kullanıcı adını ve parolasını kontrol edin.",
+                        1044 or 1142 or 1143 => "Veritabanı kullanıcısının işlem yetkilerini kontrol edin.",
+                        1049 => "Veritabanı bulunamadı. Veritabanı adını ve kurulum betiklerini kontrol edin.",
+                        1054 or 1146 => "Tablo veya sütun bulunamadı. Güncel SQL kurulum betiklerini kontrol edin.",
+                        1062 => "Aynı benzersiz değere sahip bir kayıt zaten var.",
+                        1042 or 2002 or 2003 => "Sunucuya ulaşılamadı. MySQL hizmetini, sunucu adresini ve portu kontrol edin.",
+                        1205 or 1213 => "İşlem kilit nedeniyle tamamlanamadı. Tekrar deneyin.",
+                        _ => "Veritabanı işlemi tamamlanamadı."
+                    };
+                    string durum = string.IsNullOrWhiteSpace(mysql.SqlState) ? "" : $" (SQLSTATE {mysql.SqlState})";
+                    string hedef = mysql.Number is 1042 or 1044 or 1045 or 1049 or 2002 or 2003
+                        ? "\n" + BaglantiOzeti() : "";
+                    return $"{oneri}\nMySQL hata kodu: {mysql.Number}{durum}{hedef}";
+                }
+            }
+
+            return hata.Message;
+        }
+
+        private static bool GecersizAyar(Exception ex) =>
+            ex is ArgumentException or FormatException or OverflowException or InvalidCastException or NotSupportedException;
+
+        private static string BaglantiOzeti()
+        {
+            try
+            {
+                var ayar = new MySqlConnectionStringBuilder(ConnectionString);
+                string parola = string.IsNullOrEmpty(ayar.Password) ? "boş" : "tanımlı";
+                return $"ApartmanDb: {ayar.Server}:{ayar.Port} / {ayar.Database}\n" +
+                       $"MySQL kullanıcısı: {ayar.UserID} | Parola: {parola}\n" + AyarYardimi;
+            }
+            catch (Exception ex) when (ex is ConfigurationErrorsException || GecersizAyar(ex))
+            {
+                return AyarYardimi;
+            }
+        }
+
         public static MySqlConnection BaglantiAc()
         {
-            MySqlConnection baglanti = new MySqlConnection(ConnectionString);
-            baglanti.Open();
-            return baglanti;
+            MySqlConnection? baglanti = null;
+            try
+            {
+                baglanti = new MySqlConnection(ConnectionString);
+                baglanti.Open();
+                return baglanti;
+            }
+            catch (Exception ex) when (GecersizAyar(ex))
+            {
+                baglanti?.Dispose();
+                throw new ConfigurationErrorsException("ApartmanDb bağlantı biçimi geçersiz.", ex);
+            }
+            catch
+            {
+                baglanti?.Dispose();
+                throw;
+            }
         }
 
         public static DataTable TabloGetir(string sql, params (string Ad, object? Deger)[] parametreler)

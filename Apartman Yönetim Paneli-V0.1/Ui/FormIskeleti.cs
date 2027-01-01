@@ -198,7 +198,7 @@ namespace Apartman_Yönetim_Paneli_V0._1
 
         public static void Hata(Exception ex, string baslik)
         {
-            MessageBox.Show(baslik + ":\n" + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(baslik + ":\n" + Veritabani.HataMetni(ex), "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         public static void Uyari(string mesaj)
